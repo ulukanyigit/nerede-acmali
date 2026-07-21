@@ -9,6 +9,10 @@ katmanları olarak sunuyor.
 güzellik salonu/kuaför, kırtasiye**. Her iş kolunun kendi mekânsal davranışı olduğu
 için parametreleri de ayrı — aşağıda anlatılıyor.
 
+### 🗺️ [Canlı harita → ulukanyigit.github.io/nerede-acmali](https://ulukanyigit.github.io/nerede-acmali/)
+
+Ağırlık kaydırıcılarını oynatarak skorların nasıl değiştiğini anında görebilirsiniz.
+
 ---
 
 ## Neden dört katman?
@@ -105,6 +109,11 @@ skorlama ~4 saniyede tamamlanıyor.
 **Web arayüzü:** Bileşen skorları vektör tile içinde ayrı ayrı taşınıyor, bileşik skor
 tarayıcıda hesaplanıyor. Bu sayede ağırlık kaydırıcıları sunucuya gitmeden haritayı
 anında yeniden boyuyor.
+
+`docs/` altındaki statik sürüm (GitHub Pages'te yayınlanan) aynı mantığı backend'siz
+çalıştırır: her sektörün en yüksek skorlu 2.500 hücresi GeoJSON olarak önceden
+üretilir, bileşik skor yine tarayıcıda hesaplanır. Tam sürüm için FastAPI backend'i
+gerekir (53.905 hücrenin tamamı + rakip/POI detayları).
 
 ---
 

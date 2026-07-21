@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nerede Açmalı? · İstanbul İşletme Yer Seçimi</title>
+<meta name="description" content="İstanbul'da 53.905 hücre için 4 katmanlı mekânsal skorlama: rekabet yoğunluğu, rekabet kalitesi, talep ve erişilebilirlik.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --zemin:#12151c; --panel:#181c25; --panel2:#1f2430; --cizgi:#2b3140;
+  --kagit:#ece7db; --soluk:#8b93a5; --karamel:#d9a05b; --karamel2:#b07f41;
+  --mono:'IBM Plex Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:'Inter',sans-serif;background:var(--zemin);color:var(--kagit);overflow:hidden}
+#map{position:absolute;inset:0;background:var(--zemin)}
+.leaflet-container{background:var(--zemin)}
+
+#panel{position:absolute;top:16px;left:16px;bottom:16px;width:330px;z-index:1000;
+  background:var(--panel);border:1px solid var(--cizgi);border-radius:14px;
+  display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#panel header{padding:18px 20px 14px;border-bottom:1px solid var(--cizgi)}
+#panel h1{font-family:'Fraunces',serif;font-weight:700;font-size:26px;letter-spacing:.2px}
+#panel h1 em{font-style:normal;color:var(--karamel)}
+#panel .alt{color:var(--soluk);font-size:12.5px;margin-top:4px;line-height:1.45}
+#icerik{flex:1;overflow-y:auto;padding:16px 20px 20px}
+#icerik::-webkit-scrollbar{width:8px}
+#icerik::-webkit-scrollbar-thumb{background:var(--cizgi);border-radius:4px}
+.bolum{margin-bottom:22px}
+.bolum h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soluk);
+  margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.bolum h2::after{content:'';flex:1;height:1px;background:var(--cizgi)}
+
+select{width:100%;background:var(--panel2);color:var(--kagit);border:1px solid var(--cizgi);
+  border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13.5px}
+
+.agirlik{margin-bottom:13px}
+.agirlik .ust{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.agirlik .deger{font-family:var(--mono);color:var(--karamel);font-size:12.5px}
+input[type=range]{width:100%;appearance:none;height:4px;border-radius:2px;background:var(--panel2);outline:none}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;
+  background:var(--karamel);border:2px solid var(--zemin);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
+  background:var(--karamel);border:2px solid var(--zemin);cursor:pointer}
+#sifirla{background:none;border:1px solid var(--cizgi);color:var(--soluk);font-size:11.5px;
+  padding:5px 12px;border-radius:7px;cursor:pointer;font-family:inherit}
+#sifirla:hover{color:var(--kagit);border-color:var(--soluk)}
+
+.satir{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:11px}
+.anahtar{position:relative;width:34px;height:19px;background:var(--panel2);border-radius:10px;cursor:pointer;
+  border:1px solid var(--cizgi);transition:background .15s;flex-shrink:0}
+.anahtar::after{content:'';position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;
+  background:var(--soluk);transition:all .15s}
+.anahtar.acik{background:var(--karamel2)}
+.anahtar.acik::after{left:17px;background:var(--kagit)}
+
+.aday{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:9px;cursor:pointer;
+  border:1px solid transparent}
+.aday:hover{background:var(--panel2);border-color:var(--cizgi)}
+.aday .sira{font-family:var(--mono);color:var(--soluk);font-size:12px;width:16px}
+.aday .ad{flex:1;min-width:0}
+.aday .ad b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aday .ad span{font-size:11.5px;color:var(--soluk)}
+.aday .puan{font-family:var(--mono);font-size:14px;font-weight:500}
+
+#lejant{position:absolute;left:362px;bottom:16px;z-index:1000;background:var(--panel);
+  border:1px solid var(--cizgi);border-radius:11px;padding:11px 15px;font-size:11px;color:var(--soluk)}
+#lejant .bar{width:190px;height:9px;border-radius:5px;margin:6px 0 4px;
+  background:linear-gradient(90deg,#31235f,#7c2a8a,#c0396d,#ee7241,#f9b74a,#fbe6a2)}
+#lejant .uc{display:flex;justify-content:space-between;font-family:var(--mono)}
+
+#detay{position:absolute;top:16px;right:16px;width:310px;max-height:calc(100% - 32px);z-index:1000;
+  background:var(--panel);border:1px solid var(--cizgi);border-radius:14px;overflow-y:auto;
+  display:none;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#detay.acik{display:block}
+#detay .ic{padding:18px 20px}
+#detay .kapat{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--soluk);
+  font-size:18px;cursor:pointer;line-height:1}
+#detay h3{font-family:'Fraunces',serif;font-size:19px;font-weight:700;padding-right:22px}
+#detay .konum{color:var(--soluk);font-size:12.5px;margin:3px 0 14px}
+.buyukskor{font-family:var(--mono);font-size:38px;font-weight:500;color:var(--karamel);line-height:1;margin-bottom:16px}
+.buyukskor small{font-size:13px;color:var(--soluk);font-family:'Inter',sans-serif;margin-left:6px}
+.cubuk{margin-bottom:10px}
+.cubuk .ust{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.cubuk .ust b{font-family:var(--mono);font-weight:500}
+.cubuk .ray{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+.cubuk .dolu{height:100%;border-radius:3px}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0 0}
+.meta div{background:var(--panel2);border-radius:9px;padding:9px 11px}
+.meta b{display:block;font-family:var(--mono);font-size:15px;font-weight:500}
+.meta span{font-size:10.5px;color:var(--soluk);text-transform:uppercase;letter-spacing:.06em}
+
+#yukleniyor{position:absolute;inset:0;z-index:3000;background:var(--zemin);
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+#yukleniyor.gizli{display:none}
+#yukleniyor h2{font-family:'Fraunces',serif;font-size:30px}
+#yukleniyor h2 em{font-style:normal;color:var(--karamel)}
+#yukleniyor p{color:var(--soluk);font-size:13px}
+
+#kaynak{position:absolute;right:16px;bottom:16px;z-index:1000;font-size:11px;color:var(--soluk);
+  background:var(--panel);border:1px solid var(--cizgi);border-radius:8px;padding:7px 12px}
+#kaynak a{color:var(--karamel);text-decoration:none}
+#kaynak a:hover{text-decoration:underline}
+
+@media (max-width:860px){
+  #panel{width:calc(100% - 32px);bottom:auto;max-height:44%}
+  #lejant{left:16px;bottom:56px}
+  #detay{width:calc(100% - 32px);top:auto;bottom:16px;max-height:46%}
+  #kaynak{left:16px;right:auto;bottom:16px}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="yukleniyor">
+  <h2>Nerede <em>Açmalı?</em></h2>
+  <p id="yukleniyorMetin">Veriler yükleniyor…</p>
+</div>
+
+<aside id="panel">
+  <header>
+    <h1>Nerede <em>Açmalı?</em></h1>
+    <div class="alt" id="altBaslik">İstanbul işletme yer seçimi · 4 katmanlı skorlama</div>
+  </header>
+  <div id="icerik">
+    <div class="bolum">
+      <h2>İş Türü</h2>
+      <select id="sektorSec"></select>
+    </div>
+
+    <div class="bolum">
+      <h2>Ağırlık Karışımı</h2>
+      <div class="agirlik"><div class="ust"><span>Rekabet yoğunluğu</span><span class="deger" id="dwy">20</span></div>
+        <input type="range" id="wy" min="0" max="70" value="20"></div>
+      <div class="agirlik"><div class="ust"><span>Rekabet kalitesi</span><span class="deger" id="dwk">20</span></div>
+        <input type="range" id="wk" min="0" max="70" value="20"></div>
+      <div class="agirlik"><div class="ust"><span>Talep (POI + nüfus)</span><span class="deger" id="dwt">35</span></div>
+        <input type="range" id="wt" min="0" max="70" value="35"></div>
+      <div class="agirlik"><div class="ust"><span>Raylı sistem erişimi</span><span class="deger" id="dwe">25</span></div>
+        <input type="range" id="we" min="0" max="70" value="25"></div>
+      <button id="sifirla">Varsayılana dön</button>
+    </div>
+
+    <div class="bolum">
+      <h2>Görünüm</h2>
+      <div class="satir"><span>Mevcut işletmeler</span><div class="anahtar" id="mekanAnahtar"></div></div>
+    </div>
+
+    <div class="bolum">
+      <h2>En İyi Adaylar</h2>
+      <select id="ilceSec" style="margin-bottom:10px"><option value="">Tüm İstanbul</option></select>
+      <div id="topListe"></div>
+    </div>
+  </div>
+</aside>
+
+<div id="lejant">
+  Bileşik skor (canlı ağırlıklarla)
+  <div class="bar"></div>
+  <div class="uc"><span id="lejantAlt">0</span><span id="lejantOrta">50</span><span id="lejantUst">100</span></div>
+</div>
+
+<div id="kaynak">
+  <a href="https://github.com/ulukanyigit/nerede-acmali" target="_blank" rel="noopener">Kaynak kod ve metodoloji →</a>
+</div>
+
+<aside id="detay">
+  <button class="kapat" onclick="detayKapat()">×</button>
+  <div class="ic" id="detayIc"></div>
+</aside>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map', {zoomControl:false, preferCanvas:true}).setView([41.04, 28.98], 11);
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  {attribution:'© OpenStreetMap · © CARTO', maxZoom:19}).addTo(map);
+
+// ---- durum
+let SEKTORLER = [], SEKTOR = 'kafe_restoran';
+let W = {y:20, k:20, t:35, e:25};
+let hexKatman = null, mekanKatman = null, mahalleKatman = null;
+let VERI = {};            // sektor -> {hex: geojson, mekan: geojson}
+let OZET = [];
+let RENK_ALT = 0, RENK_UST = 100;
+
+function skorHesapla(p){
+  const s = W.y + W.k + W.t + W.e;
+  if (s <= 0) return 0;
+  return (W.y*p.y + W.k*p.k + W.t*p.t + W.e*p.e) / s;
+}
+
+const duraklar = [[0,'#221a3f'],[25,'#4a1d6e'],[45,'#87286a'],[60,'#c0396d'],[75,'#ee7241'],[88,'#f9b74a'],[100,'#fbe6a2']];
+function renk(v){
+  const n = Math.max(0, Math.min(100, (v - RENK_ALT)/(RENK_UST - RENK_ALT)*100));
+  for (let i=1;i<duraklar.length;i++){
+    if (n <= duraklar[i][0]){
+      const [a,ca]=duraklar[i-1],[b,cb]=duraklar[i]; const t=(n-a)/(b-a);
+      const h=c=>parseInt(c,16);
+      const mix=(x,y)=>Math.round(h(x)+(h(y)-h(x))*t).toString(16).padStart(2,'0');
+      return '#'+mix(ca.slice(1,3),cb.slice(1,3))+mix(ca.slice(3,5),cb.slice(3,5))+mix(ca.slice(5,7),cb.slice(5,7));
+    }
+  }
+  return duraklar[duraklar.length-1][1];
+}
+
+function lejantGuncelle(){
+  document.getElementById('lejantAlt').textContent = Math.round(RENK_ALT);
+  document.getElementById('lejantOrta').textContent = Math.round((RENK_ALT+RENK_UST)/2);
+  document.getElementById('lejantUst').textContent = Math.round(RENK_UST);
+}
+
+// ---- katman çizimi
+function hexCiz(){
+  if (hexKatman) map.removeLayer(hexKatman);
+  const gj = VERI[SEKTOR].hex;
+
+  // renk aralığını mevcut ağırlıklara göre yeniden hesapla
+  let mn = Infinity, mx = -Infinity;
+  gj.features.forEach(f => {
+    const v = skorHesapla(f.properties);
+    if (v < mn) mn = v; if (v > mx) mx = v;
+  });
+  RENK_ALT = mn; RENK_UST = mx;
+  lejantGuncelle();
+
+  hexKatman = L.geoJSON(gj, {
+    style: f => ({fill:true, fillColor:renk(skorHesapla(f.properties)),
+                  fillOpacity:.68, stroke:false}),
+    onEachFeature: (f, l) => l.on('click', () => detayAc(f.properties))
+  }).addTo(map);
+}
+
+function mekanCiz(goster){
+  if (mekanKatman){ map.removeLayer(mekanKatman); mekanKatman = null; }
+  if (!goster) return;
+  mekanKatman = L.geoJSON(VERI[SEKTOR].mekan, {
+    pointToLayer: (f, ll) => L.circleMarker(ll, {
+      radius:3, color:'#fff', weight:.6, fillColor:'#ef5350', fillOpacity:.75})
+      .bindTooltip(`${f.properties.n}${f.properties.p ? ' · ★'+f.properties.p : ''}`, {direction:'top'})
+  }).addTo(map);
+}
+
+// ---- aday listesi
+function topGetir(){
+  const ilce = document.getElementById('ilceSec').value;
+  const adaylar = VERI[SEKTOR].hex.features
+    .map(f => ({p:f.properties, s:skorHesapla(f.properties), g:f.geometry}))
+    .filter(a => !ilce || a.p.il === ilce)
+    .sort((a,b) => b.s - a.s).slice(0, 10);
+
+  document.getElementById('topListe').innerHTML = adaylar.map((a,i) => {
+    const c = a.g.coordinates[0];
+    const lat = c.reduce((s,p)=>s+p[1],0)/c.length, lng = c.reduce((s,p)=>s+p[0],0)/c.length;
+    return `<div class="aday" onclick="ucVeAc(${lat},${lng},${i})">
+      <span class="sira">${i+1}</span>
+      <span class="ad"><b>${a.p.mh || '—'}</b><span>${a.p.il} · ${a.p.r} rakip</span></span>
+      <span class="puan" style="color:${renk(a.s)}">${a.s.toFixed(1)}</span>
+    </div>`;
+  }).join('');
+  window.__adaylar = adaylar;
+}
+function ucVeAc(lat,lng,i){
+  map.flyTo([lat,lng], 15, {duration:.8});
+  detayAc(window.__adaylar[i].p);
+}
+
+// ---- detay
+const bilesenler = [['y','Rekabet yoğunluğu'],['k','Rekabet kalitesi'],['t','Talep'],['e','Erişim']];
+const agirlikAnahtari = {y:'y', k:'k', t:'t', e:'e'};
+
+function detayAc(p){
+  const canli = skorHesapla(p);
+  document.getElementById('detayIc').innerHTML = `
+    <h3>${p.mh || 'Hücre'}</h3>
+    <div class="konum">${p.il}</div>
+    <div class="buyukskor">${canli.toFixed(1)}<small>/ 100 · seçili karışım</small></div>
+    ${bilesenler.map(([k,ad]) => {
+      const devre = W[agirlikAnahtari[k]] === 0;
+      return `<div class="cubuk" ${devre?'style="opacity:.35"':''}>
+        <div class="ust"><span>${ad}${devre?' · devre dışı':''}</span><b>${p[k]}</b></div>
+        <div class="ray"><div class="dolu" style="width:${p[k]}%;background:${devre?'var(--soluk)':renk(p[k])}"></div></div>
+      </div>`;
+    }).join('')}
+    <div class="meta">
+      <div><b>${p.r}</b><span>yerel rakip</span></div>
+      <div><b>${p.il}</b><span>ilçe</span></div>
+    </div>`;
+  document.getElementById('detay').classList.add('acik');
+}
+function detayKapat(){ document.getElementById('detay').classList.remove('acik'); }
+
+// ---- kaydırıcılar
+let zam = null;
+function yenile(){
+  clearTimeout(zam);
+  zam = setTimeout(() => { hexCiz(); topGetir(); }, 140);
+}
+function kaydiriciAyarla(id, deger){
+  const el = document.getElementById(id);
+  el.value = deger;
+  document.getElementById('d'+id).textContent = deger;
+  const kutu = el.closest('.agirlik');
+  if (kutu){
+    kutu.style.opacity = (+deger === 0) ? '.45' : '';
+    const et = kutu.querySelector('.ust span');
+    const temiz = et.textContent.replace(/ · devre dışı$/, '');
+    et.textContent = (+deger === 0) ? temiz + ' · devre dışı' : temiz;
+  }
+}
+for (const [id,key] of [['wy','y'],['wk','k'],['wt','t'],['we','e']]){
+  document.getElementById(id).addEventListener('input', e => {
+    W[key] = +e.target.value;
+    kaydiriciAyarla(id, e.target.value);
+    yenile();
+  });
+}
+document.getElementById('sifirla').addEventListener('click', () => {
+  const s = SEKTORLER.find(x => x.sektor === SEKTOR);
+  W = {y:Math.round(s.wy*100), k:Math.round(s.wk*100), t:Math.round(s.wt*100), e:Math.round(s.we*100)};
+  kaydiriciAyarla('wy',W.y); kaydiriciAyarla('wk',W.k);
+  kaydiriciAyarla('wt',W.t); kaydiriciAyarla('we',W.e);
+  yenile();
+});
+
+document.getElementById('mekanAnahtar').addEventListener('click', function(){
+  this.classList.toggle('acik');
+  mekanCiz(this.classList.contains('acik'));
+});
+document.getElementById('ilceSec').addEventListener('change', topGetir);
+
+// ---- sektör yükleme
+async function sektorYukle(sek){
+  if (VERI[sek]) return;
+  document.getElementById('yukleniyorMetin').textContent = 'Veriler yükleniyor…';
+  const [hex, mekan] = await Promise.all([
+    fetch(`veri/hex_${sek}.geojson`).then(r=>r.json()),
+    fetch(`veri/mekan_${sek}.geojson`).then(r=>r.json())
+  ]);
+  VERI[sek] = {hex, mekan};
+}
+
+async function sektorDegis(){
+  document.getElementById('yukleniyor').classList.remove('gizli');
+  SEKTOR = document.getElementById('sektorSec').value;
+  await sektorYukle(SEKTOR);
+
+  const s = SEKTORLER.find(x => x.sektor === SEKTOR);
+  document.getElementById('altBaslik').textContent =
+    `İstanbul ${s.ad.toLowerCase()} yer seçimi · en iyi 2.500 hücre`;
+  W = {y:Math.round(s.wy*100), k:Math.round(s.wk*100), t:Math.round(s.wt*100), e:Math.round(s.we*100)};
+  kaydiriciAyarla('wy',W.y); kaydiriciAyarla('wk',W.k);
+  kaydiriciAyarla('wt',W.t); kaydiriciAyarla('we',W.e);
+  document.getElementById('sifirla').textContent = `Varsayılana dön (${W.y} · ${W.k} · ${W.t} · ${W.e})`;
+
+  // ilçe listesi
+  const ilceler = [...new Set(VERI[SEKTOR].hex.features.map(f => f.properties.il))].sort();
+  const sec = document.getElementById('ilceSec');
+  sec.innerHTML = '<option value="">Tüm İstanbul</option>' +
+    ilceler.map(i => `<option value="${i}">${i}</option>`).join('');
+
+  detayKapat();
+  hexCiz();
+  mekanCiz(document.getElementById('mekanAnahtar').classList.contains('acik'));
+  topGetir();
+  document.getElementById('yukleniyor').classList.add('gizli');
+}
+
+async function baslat(){
+  try {
+    SEKTORLER = await fetch('veri/sektorler.json').then(r=>r.json());
+    OZET = await fetch('veri/ilce_ozet.json').then(r=>r.json());
+  } catch(e){
+    document.getElementById('yukleniyorMetin').textContent = 'Veri yüklenemedi.';
+    return;
+  }
+  const sec = document.getElementById('sektorSec');
+  sec.innerHTML = SEKTORLER.map(s => `<option value="${s.sektor}">${s.ad}</option>`).join('');
+  sec.value = 'kafe_restoran';
+  sec.addEventListener('change', sektorDegis);
+  await sektorDegis();
+}
+baslat();
+</script>
+</body>
+</html>

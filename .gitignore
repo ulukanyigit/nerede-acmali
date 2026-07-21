@@ -11,7 +11,9 @@ queries/
 
 # Toplanan veri arsivi — Google Maps kaynakli, yayinlanmiyor.
 # scripts/veri_disa_aktar.py ile yeniden uretilebilir.
-veri/
+# Bastaki / sadece kok dizindeki veri/ klasorunu hedefler;
+# docs/veri/ (GitHub Pages icin uretilen hafif surum) yayinlanir.
+/veri/
 
 # 3B disa aktarim (buyuk dosyalar, scripts/uret_3d.py ile yeniden uretilir)
 cikti_3d/
