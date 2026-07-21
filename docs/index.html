@@ -106,6 +106,26 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
 #kaynak a{color:var(--karamel);text-decoration:none}
 #kaynak a:hover{text-decoration:underline}
 
+/* sekmeler + liste (detay panelinde) */
+.sekmeler{display:flex;gap:6px;margin:16px 0 10px;border-bottom:1px solid var(--cizgi)}
+.sekme{background:none;border:0;color:var(--soluk);font-family:inherit;font-size:11.5px;
+  letter-spacing:.08em;text-transform:uppercase;padding:7px 10px;cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-1px}
+.sekme.aktif{color:var(--karamel);border-bottom-color:var(--karamel)}
+.liste-bos{color:var(--soluk);font-size:12.5px;padding:10px 0;font-style:italic}
+.rakip{display:flex;justify-content:space-between;gap:10px;padding:7px 0;
+  border-bottom:1px solid var(--cizgi);font-size:12.5px}
+.rakip:last-child{border:0}
+.rakip .r-ad{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rakip .r-veri{font-family:var(--mono);color:var(--soluk);white-space:nowrap;font-size:11.5px}
+.rakip .yildiz{color:var(--karamel)}
+.poi-rozet{display:inline-block;font-size:10px;padding:2px 6px;border-radius:5px;
+  background:var(--panel2);margin-right:6px;text-transform:uppercase;letter-spacing:.04em}
+.ozet-satir{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.ozet-satir span{font-size:11px;background:var(--panel2);border:1px solid var(--cizgi);
+  border-radius:6px;padding:3px 8px}
+.ozet-satir b{font-family:var(--mono)}
+
 @media (max-width:860px){
   #panel{width:calc(100% - 32px);bottom:auto;max-height:44%}
   #lejant{left:16px;bottom:56px}
@@ -149,6 +169,8 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
     <div class="bolum">
       <h2>Görünüm</h2>
       <div class="satir"><span>Mevcut işletmeler</span><div class="anahtar" id="mekanAnahtar"></div></div>
+      <div class="satir"><span>Talep noktaları (okul, AVM…)</span><div class="anahtar" id="poiAnahtar"></div></div>
+      <div class="satir"><span>Mahalle sınırları</span><div class="anahtar" id="mahalleAnahtar"></div></div>
     </div>
 
     <div class="bolum">
@@ -185,6 +207,26 @@ L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
 let SEKTORLER = [], SEKTOR = 'kafe_restoran';
 let W = {y:20, k:20, t:35, e:25};
 let hexKatman = null, mekanKatman = null, mahalleKatman = null;
+let poiKatman = null, secimKatman = null;
+let MAHALLELER = null, POI = null;
+
+const POI_RENK = {
+  ilkokul:'#4fc3f7', ortaokul:'#26a69a', lise:'#7e57c2', anaokulu:'#ffb74d',
+  avm:'#e05c8a', universite:'#7dd3c0', is_merkezi:'#f5a623',
+  hastane:'#ef5350', otel:'#9b8cf0', spor_salonu:'#66bb6a'
+};
+const POI_AD = {
+  ilkokul:'İlkokul', ortaokul:'Ortaokul', lise:'Lise', anaokulu:'Anaokulu',
+  avm:'AVM', universite:'Üniversite', is_merkezi:'İş merkezi',
+  hastane:'Hastane', otel:'Otel', spor_salonu:'Spor salonu'
+};
+
+// iki nokta arasi yaklasik mesafe (metre) — Istanbul enleminde yeterli hassasiyet
+function mesafeM(lon1, lat1, lon2, lat2){
+  const dx = (lon2-lon1) * 84000;   // 1° boylam ≈ 84 km (41° enlemde)
+  const dy = (lat2-lat1) * 111000;  // 1° enlem ≈ 111 km
+  return Math.sqrt(dx*dx + dy*dy);
+}
 let VERI = {};            // sektor -> {hex: geojson, mekan: geojson}
 let OZET = [];
 let RENK_ALT = 0, RENK_UST = 100;
@@ -263,7 +305,7 @@ const HexKatmani = L.Layer.extend({
       const m = dx*dx + dy*dy;
       if (m < enKisa){ enKisa = m; enYakin = d; }
     }
-    if (enYakin && enKisa < 0.35) detayAc(ozellik(enYakin, this.paket));
+    if (enYakin && enKisa < 0.35) detayAc(ozellik(enYakin, this.paket), enYakin[0], enYakin[1]);
   },
   _ciz: function(){
     const map = this._map, p = this.paket;
@@ -311,6 +353,27 @@ function hexCiz(){
   map.addLayer(hexKatman);
 }
 
+function poiCiz(goster){
+  if (poiKatman){ map.removeLayer(poiKatman); poiKatman = null; }
+  if (!goster || !POI) return;
+  const noktalar = POI.poi.map(d => {
+    const kat = POI.kategoriler[d[2]];
+    return L.circleMarker([d[1], d[0]], {
+      radius:4, color:'#fff', weight:.7,
+      fillColor: POI_RENK[kat] || '#8b93a5', fillOpacity:.85
+    }).bindTooltip(`${d[3]} · ${POI_AD[kat] || kat}`, {direction:'top'});
+  });
+  poiKatman = L.layerGroup(noktalar).addTo(map);
+}
+
+function mahalleCiz(goster){
+  if (mahalleKatman){ map.removeLayer(mahalleKatman); mahalleKatman = null; }
+  if (!goster || !MAHALLELER) return;
+  mahalleKatman = L.geoJSON(MAHALLELER, {
+    style: {color:'#8b93a5', weight:.8, opacity:.5, fill:false, interactive:false}
+  }).addTo(map);
+}
+
 function mekanCiz(goster){
   if (mekanKatman){ map.removeLayer(mekanKatman); mekanKatman = null; }
   if (!goster) return;
@@ -344,15 +407,54 @@ function topGetir(){
 }
 function ucVeAc(lat,lng,i){
   map.flyTo([lat,lng], 15, {duration:.8});
-  detayAc(window.__adaylar[i]);
+  detayAc(window.__adaylar[i], lng, lat);
 }
 
 // ---- detay
 const bilesenler = [['y','Rekabet yoğunluğu'],['k','Rekabet kalitesi'],['t','Talep'],['e','Erişim']];
 const agirlikAnahtari = {y:'y', k:'k', t:'t', e:'e'};
 
-function detayAc(p){
+function detayAc(p, lon, lat){
   const canli = skorHesapla(p);
+
+  // seçili hücreyi haritada vurgula + 500 m çemberi
+  if (secimKatman){ map.removeLayer(secimKatman); secimKatman = null; }
+  let rakipler = [], poiOzet = [], poiListe = [];
+
+  if (lon !== undefined && lat !== undefined){
+    const paket = VERI[SEKTOR].hex;
+    secimKatman = L.layerGroup([
+      L.polygon(altigenKoseleri(lon, lat, paket.hexW, paket.hexH), {
+        color:'#fbe6a2', weight:2.5, fill:false, interactive:false}),
+      L.circle([lat, lon], {radius:500, color:'#8b93a5', weight:1, opacity:.6,
+        dashArray:'4 4', fill:false, interactive:false})
+    ]).addTo(map);
+
+    // 500 m içindeki rakipler
+    const mekanlar = VERI[SEKTOR].mekan.features;
+    for (const f of mekanlar){
+      const c = f.geometry.coordinates;
+      const d = mesafeM(lon, lat, c[0], c[1]);
+      if (d <= 500) rakipler.push({...f.properties, d:Math.round(d)});
+    }
+    rakipler.sort((a,b) => a.d - b.d);
+
+    // 500 m içindeki talep POI'leri
+    if (POI){
+      const sayac = {};
+      for (const d of POI.poi){
+        const m = mesafeM(lon, lat, d[0], d[1]);
+        if (m <= 500){
+          const kat = POI.kategoriler[d[2]];
+          sayac[kat] = (sayac[kat] || 0) + 1;
+          poiListe.push({ad:d[3], kat, d:Math.round(m)});
+        }
+      }
+      poiOzet = Object.entries(sayac).sort((a,b) => b[1]-a[1]);
+      poiListe.sort((a,b) => a.d - b.d);
+    }
+  }
+
   document.getElementById('detayIc').innerHTML = `
     <h3>${p.mh || 'Hücre'}</h3>
     <div class="konum">${p.il}</div>
@@ -367,10 +469,46 @@ function detayAc(p){
     <div class="meta">
       <div><b>${p.r}</b><span>yerel rakip</span></div>
       <div><b>${p.il}</b><span>ilçe</span></div>
-    </div>`;
+    </div>
+
+    ${lon === undefined ? '' : `
+    <div class="sekmeler">
+      <button class="sekme aktif" onclick="sekmeGec(this,'rakipListe')">Rakipler (${rakipler.length})</button>
+      <button class="sekme" onclick="sekmeGec(this,'poiListe')">Talep POI (${poiListe.length})</button>
+    </div>
+
+    <div id="rakipListe">
+      ${rakipler.length ? rakipler.slice(0,12).map(r => `
+        <div class="rakip">
+          <span class="r-ad" title="${r.n}">${r.n}</span>
+          <span class="r-veri"><span class="yildiz">★</span> ${r.p ?? '—'} · ${r.y ?? 0} · ${r.d} m</span>
+        </div>`).join('')
+        : '<div class="liste-bos">500 m içinde rakip yok — bakir bölge.</div>'}
+    </div>
+
+    <div id="poiListe" style="display:none">
+      ${poiOzet.length ? `<div class="ozet-satir">${poiOzet.map(([k,n]) =>
+          `<span style="color:${POI_RENK[k]||'var(--soluk)'}">${POI_AD[k]||k} <b>${n}</b></span>`).join('')}</div>` : ''}
+      ${poiListe.length ? poiListe.slice(0,12).map(x => `
+        <div class="rakip">
+          <span class="r-ad" title="${x.ad}"><span class="poi-rozet" style="color:${POI_RENK[x.kat]||'var(--soluk)'}">${POI_AD[x.kat]||x.kat}</span>${x.ad}</span>
+          <span class="r-veri">${x.d} m</span>
+        </div>`).join('')
+        : '<div class="liste-bos">500 m içinde talep POI\'si yok.</div>'}
+    </div>`}`;
   document.getElementById('detay').classList.add('acik');
 }
-function detayKapat(){ document.getElementById('detay').classList.remove('acik'); }
+
+function sekmeGec(btn, hedef){
+  document.querySelectorAll('.sekme').forEach(b => b.classList.remove('aktif'));
+  btn.classList.add('aktif');
+  document.getElementById('rakipListe').style.display = hedef==='rakipListe' ? '' : 'none';
+  document.getElementById('poiListe').style.display  = hedef==='poiListe'  ? '' : 'none';
+}
+function detayKapat(){
+  document.getElementById('detay').classList.remove('acik');
+  if (secimKatman){ map.removeLayer(secimKatman); secimKatman = null; }
+}
 
 // ---- kaydırıcılar
 let zam = null;
@@ -409,6 +547,14 @@ document.getElementById('mekanAnahtar').addEventListener('click', function(){
   this.classList.toggle('acik');
   mekanCiz(this.classList.contains('acik'));
 });
+document.getElementById('poiAnahtar').addEventListener('click', function(){
+  this.classList.toggle('acik');
+  poiCiz(this.classList.contains('acik'));
+});
+document.getElementById('mahalleAnahtar').addEventListener('click', function(){
+  this.classList.toggle('acik');
+  mahalleCiz(this.classList.contains('acik'));
+});
 document.getElementById('ilceSec').addEventListener('change', topGetir);
 
 // ---- sektör yükleme
@@ -444,6 +590,8 @@ async function sektorDegis(){
   detayKapat();
   hexCiz();
   mekanCiz(document.getElementById('mekanAnahtar').classList.contains('acik'));
+  poiCiz(document.getElementById('poiAnahtar').classList.contains('acik'));
+  mahalleCiz(document.getElementById('mahalleAnahtar').classList.contains('acik'));
   topGetir();
   document.getElementById('yukleniyor').classList.add('gizli');
 }
@@ -452,6 +600,11 @@ async function baslat(){
   try {
     SEKTORLER = await fetch('veri/sektorler.json').then(r=>r.json());
     OZET = await fetch('veri/ilce_ozet.json').then(r=>r.json());
+    // mahalle ve POI verisi arka planda yüklensin, açılışı geciktirmesin
+    fetch('veri/mahalleler.json').then(r=>r.json()).then(d => { MAHALLELER = d; })
+      .catch(()=>console.warn('mahalle sınırları yüklenemedi'));
+    fetch('veri/talep_poi.json').then(r=>r.json()).then(d => { POI = d; })
+      .catch(()=>console.warn('talep POI yüklenemedi'));
   } catch(e){
     document.getElementById('yukleniyorMetin').textContent = 'Veri yüklenemedi.';
     return;
