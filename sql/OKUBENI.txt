@@ -1,0 +1,8 @@
+sema.sql dosyasi bu klasorde olmalidir.
+
+Eger eksikse, calisan bir veritabanindan su komutla uretilebilir:
+
+  pg_dump -h localhost -p 5435 -U gis -d istanbul_siteselect \
+    --schema-only --no-owner --no-privileges > sql/sema.sql
+
+Ya da projeyi kuran kisi tarafindan saglanir.

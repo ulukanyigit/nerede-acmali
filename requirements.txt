@@ -1,0 +1,7 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+asyncpg>=0.29
+
+# scripts/ altindaki veri toplama araclari icin (gosom/google-maps-scraper Docker uzerinden calisir)
+psycopg2-binary>=2.9
+requests>=2.31

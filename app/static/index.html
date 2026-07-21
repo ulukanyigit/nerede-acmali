@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nerede Açmalı? · İstanbul Kafe &amp; Restoran Yer Seçimi</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --zemin:#12151c; --panel:#181c25; --panel2:#1f2430; --cizgi:#2b3140;
+  --kagit:#ece7db; --soluk:#8b93a5; --karamel:#d9a05b; --karamel2:#b07f41;
+  --mono:'IBM Plex Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:'Inter',sans-serif;background:var(--zemin);color:var(--kagit);overflow:hidden}
+#map{position:absolute;inset:0;background:var(--zemin)}
+.leaflet-container{background:var(--zemin)}
+
+/* ---------- sol panel ---------- */
+#panel{position:absolute;top:16px;left:16px;bottom:16px;width:330px;z-index:1000;
+  background:var(--panel);border:1px solid var(--cizgi);border-radius:14px;
+  display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#panel header{padding:18px 20px 14px;border-bottom:1px solid var(--cizgi)}
+#panel h1{font-family:'Fraunces',serif;font-weight:700;font-size:26px;letter-spacing:.2px}
+#panel h1 em{font-style:normal;color:var(--karamel)}
+#panel .alt{color:var(--soluk);font-size:12.5px;margin-top:4px;line-height:1.45}
+#icerik{flex:1;overflow-y:auto;padding:16px 20px 20px}
+#icerik::-webkit-scrollbar{width:8px}
+#icerik::-webkit-scrollbar-thumb{background:var(--cizgi);border-radius:4px}
+.bolum{margin-bottom:22px}
+.bolum h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soluk);
+  margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.bolum h2::after{content:'';flex:1;height:1px;background:var(--cizgi)}
+
+/* ağırlık karışımı */
+.agirlik{margin-bottom:13px}
+.agirlik .ust{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.agirlik .deger{font-family:var(--mono);color:var(--karamel);font-size:12.5px}
+input[type=range]{width:100%;appearance:none;height:4px;border-radius:2px;background:var(--panel2);outline:none}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;
+  background:var(--karamel);border:2px solid var(--zemin);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
+  background:var(--karamel);border:2px solid var(--zemin);cursor:pointer}
+#sifirla{background:none;border:1px solid var(--cizgi);color:var(--soluk);font-size:11.5px;
+  padding:5px 12px;border-radius:7px;cursor:pointer;font-family:inherit}
+#sifirla:hover{color:var(--kagit);border-color:var(--soluk)}
+
+/* filtre + hatlar */
+.satir{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:11px}
+.anahtar{position:relative;width:34px;height:19px;background:var(--panel2);border-radius:10px;cursor:pointer;
+  border:1px solid var(--cizgi);transition:background .15s}
+.anahtar::after{content:'';position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;
+  background:var(--soluk);transition:all .15s}
+.anahtar.acik{background:var(--karamel2)}
+.anahtar.acik::after{left:17px;background:var(--kagit)}
+
+/* top liste */
+#ilceSec{width:100%;background:var(--panel2);color:var(--kagit);border:1px solid var(--cizgi);
+  border-radius:8px;padding:7px 10px;font-family:inherit;font-size:13px;margin-bottom:10px}
+.aday{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:9px;cursor:pointer;
+  border:1px solid transparent}
+.aday:hover{background:var(--panel2);border-color:var(--cizgi)}
+.aday .sira{font-family:var(--mono);color:var(--soluk);font-size:12px;width:16px}
+.aday .ad{flex:1;min-width:0}
+.aday .ad b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aday .ad span{font-size:11.5px;color:var(--soluk)}
+.aday .puan{font-family:var(--mono);font-size:14px;font-weight:500}
+
+/* ---------- lejant ---------- */
+#lejant{position:absolute;left:362px;bottom:16px;z-index:1000;background:var(--panel);
+  border:1px solid var(--cizgi);border-radius:11px;padding:11px 15px;font-size:11px;color:var(--soluk)}
+#lejant .bar{width:190px;height:9px;border-radius:5px;margin:6px 0 4px;
+  background:linear-gradient(90deg,#31235f,#7c2a8a,#c0396d,#ee7241,#f9b74a,#fbe6a2)}
+#lejant .uc{display:flex;justify-content:space-between;font-family:var(--mono)}
+
+/* ---------- detay çekmecesi ---------- */
+#detay{position:absolute;top:16px;right:16px;width:320px;max-height:calc(100% - 32px);z-index:1000;
+  background:var(--panel);border:1px solid var(--cizgi);border-radius:14px;overflow-y:auto;
+  display:none;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+#detay.acik{display:block}
+#detay .ic{padding:18px 20px}
+#detay .kapat{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--soluk);
+  font-size:18px;cursor:pointer;line-height:1}
+#detay h3{font-family:'Fraunces',serif;font-size:19px;font-weight:700;padding-right:22px}
+#detay .konum{color:var(--soluk);font-size:12.5px;margin:3px 0 14px}
+.buyukskor{font-family:var(--mono);font-size:38px;font-weight:500;color:var(--karamel);line-height:1;margin-bottom:16px}
+.buyukskor small{font-size:13px;color:var(--soluk);font-family:'Inter',sans-serif;margin-left:6px}
+.cubuk{margin-bottom:10px}
+.cubuk .ust{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.cubuk .ust b{font-family:var(--mono);font-weight:500}
+.cubuk .ray{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+.cubuk .dolu{height:100%;border-radius:3px}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}
+.meta div{background:var(--panel2);border-radius:9px;padding:9px 11px}
+.meta b{display:block;font-family:var(--mono);font-size:15px;font-weight:500}
+.meta span{font-size:10.5px;color:var(--soluk);text-transform:uppercase;letter-spacing:.06em}
+.rakip{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--cizgi);font-size:12.5px}
+.rakip:last-child{border:0}
+.rakip .r-ad{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rakip .r-veri{font-family:var(--mono);color:var(--soluk);white-space:nowrap}
+.rakip .yildiz{color:var(--karamel)}
+
+/* ---------- sekmeler (rakipler / POI) ---------- */
+.sekmeler{display:flex;gap:6px;margin:16px 0 10px;border-bottom:1px solid var(--cizgi)}
+.sekme{background:none;border:0;color:var(--soluk);font-family:inherit;font-size:11.5px;
+  letter-spacing:.08em;text-transform:uppercase;padding:7px 10px;cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-1px}
+.sekme.aktif{color:var(--karamel);border-bottom-color:var(--karamel)}
+.liste-bos{color:var(--soluk);font-size:12.5px;padding:10px 0;font-style:italic}
+.rakip{cursor:pointer}
+.rakip:hover{background:var(--panel2)}
+.poi-rozet{display:inline-block;font-size:10px;padding:2px 6px;border-radius:5px;
+  background:var(--panel2);color:var(--soluk);margin-right:6px;text-transform:uppercase;letter-spacing:.05em}
+.ozet-satir{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.ozet-satir span{font-size:11px;background:var(--panel2);border:1px solid var(--cizgi);
+  border-radius:6px;padding:3px 8px;color:var(--soluk)}
+.ozet-satir b{color:var(--kagit);font-family:var(--mono)}
+
+/* ---------- mekan detay modali ---------- */
+#modal{position:fixed;inset:0;z-index:2000;background:rgba(8,10,14,.72);
+  display:none;align-items:center;justify-content:center;padding:24px}
+#modal.acik{display:flex}
+#modalKutu{background:var(--panel);border:1px solid var(--cizgi);border-radius:16px;
+  width:min(560px,100%);max-height:86vh;overflow-y:auto;position:relative;
+  box-shadow:0 16px 48px rgba(0,0,0,.6)}
+#modalKutu .ic{padding:24px 26px}
+#modalKutu .kapat{position:absolute;top:14px;right:16px;background:none;border:0;
+  color:var(--soluk);font-size:22px;cursor:pointer;line-height:1}
+#modalKutu h3{font-family:'Fraunces',serif;font-size:22px;font-weight:700;padding-right:28px;line-height:1.25}
+#modalKutu .ustbilgi{color:var(--soluk);font-size:12.5px;margin:5px 0 16px;line-height:1.5}
+.mbolum{margin-top:18px}
+.mbolum h4{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soluk);
+  margin-bottom:9px;display:flex;align-items:center;gap:8px}
+.mbolum h4::after{content:'';flex:1;height:1px;background:var(--cizgi)}
+.yildiz-bar{display:flex;align-items:center;gap:9px;margin-bottom:5px;font-size:12px}
+.yildiz-bar .etiket{width:26px;font-family:var(--mono);color:var(--soluk)}
+.yildiz-bar .ray{flex:1;height:7px;background:var(--panel2);border-radius:4px;overflow:hidden}
+.yildiz-bar .dolu{height:100%;background:var(--karamel);border-radius:4px}
+.yildiz-bar .adet{width:44px;text-align:right;font-family:var(--mono);color:var(--soluk)}
+.saat-satir{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;
+  border-bottom:1px solid var(--cizgi)}
+.saat-satir:last-child{border:0}
+.saat-satir .gun{color:var(--soluk)}
+.saat-satir .saat{font-family:var(--mono)}
+.olanak{display:inline-block;font-size:11.5px;background:var(--panel2);border:1px solid var(--cizgi);
+  border-radius:6px;padding:4px 9px;margin:0 5px 5px 0}
+.olanak.yok{opacity:.4;text-decoration:line-through}
+.yogunluk{display:flex;align-items:flex-end;gap:2px;height:48px;margin-top:4px}
+.yogunluk div{flex:1;background:var(--karamel2);border-radius:2px 2px 0 0;min-height:2px}
+.yogunluk-gun{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.yogunluk-gun button{background:var(--panel2);border:1px solid var(--cizgi);color:var(--soluk);
+  font-family:inherit;font-size:11px;padding:3px 9px;border-radius:6px;cursor:pointer}
+.yogunluk-gun button.aktif{background:var(--karamel2);color:var(--kagit);border-color:var(--karamel)}
+#modalKutu a{color:var(--karamel);text-decoration:none;word-break:break-all}
+#modalKutu a:hover{text-decoration:underline}
+
+@media (max-width:860px){
+  #panel{width:calc(100% - 32px);bottom:auto;max-height:46%}
+  #lejant{left:16px;bottom:16px}
+  #detay{width:calc(100% - 32px);top:auto;bottom:16px;max-height:48%}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<aside id="panel">
+  <header>
+    <h1>Nerede <em>Açmalı?</em></h1>
+    <div class="alt" id="altBaslik">İstanbul yer seçimi · 53.905 hex · 4 katmanlı skorlama</div>
+  </header>
+  <div id="icerik">
+    <div class="bolum">
+      <h2>İş Türü</h2>
+      <select id="sektorSec" style="width:100%;background:var(--panel2);color:var(--kagit);
+        border:1px solid var(--cizgi);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13.5px"></select>
+    </div>
+    <div class="bolum">
+      <h2>Ağırlık Karışımı</h2>
+      <div class="agirlik"><div class="ust"><span>Rekabet yoğunluğu (az rakip)</span><span class="deger" id="dwy">20</span></div>
+        <input type="range" id="wy" min="0" max="60" value="20"></div>
+      <div class="agirlik"><div class="ust"><span>Rekabet kalitesi (zayıf rakip)</span><span class="deger" id="dwk">20</span></div>
+        <input type="range" id="wk" min="0" max="60" value="20"></div>
+      <div class="agirlik"><div class="ust"><span>Talep (POI + nüfus)</span><span class="deger" id="dwt">35</span></div>
+        <input type="range" id="wt" min="0" max="60" value="35"></div>
+      <div class="agirlik"><div class="ust"><span>Raylı sistem erişimi</span><span class="deger" id="dwe">25</span></div>
+        <input type="range" id="we" min="0" max="60" value="25"></div>
+      <button id="sifirla">Varsayılana dön (20 · 20 · 35 · 25)</button>
+    </div>
+    <div class="bolum">
+      <h2>Görünüm</h2>
+      <div class="satir"><span>Alt skor eşiği</span><span class="deger" id="dmin">40</span></div>
+      <input type="range" id="minSkor" min="0" max="80" value="40" style="margin-bottom:13px">
+      <div class="satir"><span>Raylı sistem hatları</span><div class="anahtar acik" id="hatAnahtar"></div></div>
+    </div>
+    <div class="bolum">
+      <h2>En İyi Adaylar</h2>
+      <select id="ilceSec"><option value="">Tüm İstanbul</option></select>
+      <div id="topListe"></div>
+    </div>
+  </div>
+</aside>
+
+<div id="lejant">
+  Bileşik skor (canlı ağırlıklarla)
+  <div class="bar"></div>
+  <div class="uc"><span id="lejantAlt">0</span><span id="lejantOrta">50</span><span id="lejantUst">100</span></div>
+</div>
+
+<aside id="detay">
+  <button class="kapat" onclick="detayKapat()">×</button>
+  <div class="ic" id="detayIc"></div>
+</aside>
+
+<div id="modal" onclick="if(event.target===this) modalKapat()">
+  <div id="modalKutu">
+    <button class="kapat" onclick="modalKapat()">×</button>
+    <div class="ic" id="modalIc"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.js"></script>
+<script>
+const map = L.map('map', {zoomControl:false}).setView([41.04, 28.98], 11);
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  {attribution:'© OpenStreetMap · © CARTO', maxZoom:19}).addTo(map);
+
+// ---- durum
+let W = {y:20, k:20, t:35, e:25};
+let minSkor = 40;
+let SEKTOR = 'kafe_restoran';
+// harita katmanlari (sektorDegis icinde detayKapat cagrildigi icin burada, en ustte tanimli olmali)
+let mahalleKatman = null, cevreKatman = null, seciliHex = null, cevreVeri = null;
+
+function skorHesapla(p){
+  const s = W.y + W.k + W.t + W.e;
+  if (s <= 0) return 0;
+  return (W.y*p.s_yog + W.k*p.s_kal + W.t*p.s_tal + W.e*p.s_eri) / s;
+}
+
+// magma benzeri rampa — koyu harita üzerinde okunaklı
+const duraklar = [[0,'#221a3f'],[25,'#4a1d6e'],[45,'#87286a'],[60,'#c0396d'],[75,'#ee7241'],[88,'#f9b74a'],[100,'#fbe6a2']];
+
+// Skorlar dar bir bantta toplandığı için (örn. 72-96) ham değeri doğrudan rampaya
+// vermek her şeyi aynı renge boyar. Görünür aralığı 0-100'e gerdirip öyle renklendiriyoruz.
+let RENK_ALT = 0, RENK_UST = 100;
+function renkAraligiAyarla(alt, ust){
+  RENK_ALT = alt;
+  RENK_UST = Math.max(ust, alt + 1);
+}
+
+function renk(v){
+  // gorunur aralga gore normalize et
+  const n = Math.max(0, Math.min(100, (v - RENK_ALT) / (RENK_UST - RENK_ALT) * 100));
+  for (let i=1; i<duraklar.length; i++){
+    if (n <= duraklar[i][0]){
+      const [a,ca] = duraklar[i-1], [b,cb] = duraklar[i];
+      const t = (n-a)/(b-a);
+      const h = c => parseInt(c,16);
+      const mix = (x,y) => Math.round(h(x)+(h(y)-h(x))*t).toString(16).padStart(2,'0');
+      return '#'+mix(ca.slice(1,3),cb.slice(1,3))+mix(ca.slice(3,5),cb.slice(3,5))+mix(ca.slice(5,7),cb.slice(5,7));
+    }
+  }
+  return duraklar.at(-1)[1];
+}
+
+function lejantGuncelle(alt, ust){
+  const a = document.getElementById('lejantAlt');
+  const o = document.getElementById('lejantOrta');
+  const u = document.getElementById('lejantUst');
+  if (a) a.textContent = Math.round(alt);
+  if (o) o.textContent = Math.round((alt + ust) / 2);
+  if (u) u.textContent = Math.round(ust);
+}
+
+// ---- vektör tile katmanı (iş türü değişince yeniden kurulur, çünkü URL'e gömülü)
+let grid = null;
+function gridOlustur(){
+  if (grid) map.removeLayer(grid);
+  grid = L.vectorGrid.protobuf(`/tiles/{z}/{x}/{y}.pbf?sektor=${encodeURIComponent(SEKTOR)}`, {
+    rendererFactory: L.canvas.tile,
+    interactive: true,
+    maxNativeZoom: 15,
+    getFeatureId: f => f.properties.hex_id,
+    vectorTileLayerStyles: {
+      skor: p => {
+        const v = skorHesapla(p);
+        if (v < minSkor) return {fill:false, stroke:false};
+        return {fill:true, fillColor:renk(v), fillOpacity:.62, stroke:false};
+      }
+    }
+  }).addTo(map);
+  grid.on('click', e => { detayAc(e.layer.properties.hex_id); L.DomEvent.stop(e); });
+}
+
+// ---- raylı sistem hatları (yüklenemezse sayfanın geri kalanı etkilenmemeli)
+let hatKatman = null;
+fetch('/api/hatlar')
+  .then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(gj => {
+    hatKatman = L.geoJSON(gj, {style: f => ({
+      color: f.properties.colour || f.properties.color || '#4d5e80',
+      weight: 2, opacity: .75, interactive: false
+    })}).addTo(map);
+  })
+  .catch(e => console.warn('Raylı sistem hatları yüklenemedi:', e));
+document.getElementById('hatAnahtar').addEventListener('click', function(){
+  this.classList.toggle('acik');
+  if (!hatKatman) return;
+  this.classList.contains('acik') ? hatKatman.addTo(map) : map.removeLayer(hatKatman);
+});
+
+// ---- kaydırıcılar
+let zam = null;
+function yenile(){
+  clearTimeout(zam);
+  zam = setTimeout(() => { grid.redraw(); topGetir(); }, 120);
+}
+for (const [id, key] of [['wy','y'],['wk','k'],['wt','t'],['we','e']]){
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    W[key] = +el.value;
+    kaydiriciAyarla(id, el.value);   // deger + devre disi gorunumu birlikte guncellenir
+    yenile();
+  });
+}
+document.getElementById('minSkor').addEventListener('input', function(){
+  minSkor = +this.value;
+  document.getElementById('dmin').textContent = this.value;
+  clearTimeout(zam); zam = setTimeout(() => grid.redraw(), 120);
+});
+document.getElementById('sifirla').addEventListener('click', () => {
+  const s = SEKTORLER.find(x => x.sektor === SEKTOR);
+  W = {y: Math.round(s.w_yogunluk*100), k: Math.round(s.w_kalite*100),
+       t: Math.round(s.w_talep*100), e: Math.round(s.w_erisim*100)};
+  kaydiriciAyarla('wy', W.y); kaydiriciAyarla('wk', W.k);
+  kaydiriciAyarla('wt', W.t); kaydiriciAyarla('we', W.e);
+  yenile();
+});
+
+// ---- en iyi adaylar
+async function topGetir(){
+  const ilce = document.getElementById('ilceSec').value;
+  const q = new URLSearchParams({limit:10, sektor:SEKTOR, wy:W.y, wk:W.k, wt:W.t, we:W.e});
+  if (ilce) q.set('ilce', ilce);
+  const veri = await fetch('/api/top?'+q).then(r=>r.json());
+  document.getElementById('topListe').innerHTML = veri.map((d,i) => `
+    <div class="aday" onclick="ucVeAc(${d.lat},${d.lng},${d.hex_id})">
+      <span class="sira">${i+1}</span>
+      <span class="ad"><b>${d.mahalle||'—'}</b><span>${d.ilce} · ${d.yerel_mekan} mekan · ${d.istasyon_m} m istasyon</span></span>
+      <span class="puan" style="color:${renk(d.skor)}">${d.skor}</span>
+    </div>`).join('');
+}
+function ucVeAc(lat,lng,id){ map.flyTo([lat,lng], 15, {duration:.8}); detayAc(id); }
+
+async function ilceListesiDoldur(){
+  const o = await fetch('/api/ozet?sektor='+encodeURIComponent(SEKTOR)).then(r=>r.json());
+  const sec = document.getElementById('ilceSec');
+  sec.innerHTML = '<option value="">Tüm İstanbul</option>';
+  o.ilceler.forEach(i => {
+    const op = document.createElement('option');
+    op.value = i.ilce; op.textContent = `${i.ilce} (ort. ${i.ort})`;
+    sec.appendChild(op);
+  });
+}
+document.getElementById('ilceSec').addEventListener('change', topGetir);
+
+// ---- iş türü seçici
+function kaydiriciAyarla(id, deger){
+  document.getElementById(id).value = deger;
+  document.getElementById('d'+id).textContent = deger;
+  // agirligi 0 olan bilesen bu sektorde devre disi -> gorsel olarak belirt
+  const kutu = document.getElementById(id).closest('.agirlik');
+  if (kutu){
+    kutu.style.opacity = (Number(deger) === 0) ? '.45' : '';
+    const etiket = kutu.querySelector('.ust span');
+    if (etiket){
+      const temiz = etiket.textContent.replace(/ · devre dışı$/, '');
+      etiket.textContent = (Number(deger) === 0) ? temiz + ' · devre dışı' : temiz;
+    }
+  }
+}
+async function sektorDegis(){
+  SEKTOR = document.getElementById('sektorSec').value;
+  const secili = SEKTORLER.find(s => s.sektor === SEKTOR);
+  document.getElementById('altBaslik').textContent =
+    `İstanbul ${secili.ad.toLowerCase()} yer seçimi · 53.905 hex · 4 katmanlı skorlama`;
+  // sektorun varsayilan agirliklarina don (her is kolunun kendi dengesi farkli)
+  W = {y: Math.round(secili.w_yogunluk*100), k: Math.round(secili.w_kalite*100),
+       t: Math.round(secili.w_talep*100), e: Math.round(secili.w_erisim*100)};
+  kaydiriciAyarla('wy', W.y); kaydiriciAyarla('wk', W.k);
+  kaydiriciAyarla('wt', W.t); kaydiriciAyarla('we', W.e);
+  document.getElementById('sifirla').textContent =
+    `Varsayılana dön (${W.y} · ${W.k} · ${W.t} · ${W.e})`;
+  // skor dagilimi sektore gore degistigi icin alt esigi de o sektorun medyanina yakin kur
+  const esik = await fetch(`/api/esik?sektor=${encodeURIComponent(SEKTOR)}`).then(r=>r.json());
+  minSkor = esik.onerilen;
+  const kaydirici = document.getElementById('minSkor');
+  kaydirici.min = esik.en_dusuk;          // kaydiriciyi bu sektorun gercek skor bandina uyarla
+  kaydirici.max = esik.en_yuksek;
+  kaydirici.value = minSkor;
+  document.getElementById('dmin').textContent = minSkor;
+  // renk skalasini bu sektorun gorunur bandina ger (dar dagilimda ayrim korunur)
+  renkAraligiAyarla(esik.onerilen, esik.en_yuksek);
+  lejantGuncelle(esik.onerilen, esik.en_yuksek);
+  detayKapat();          // eski sektorun hex detayi ve cevre katmanlari kalmasin
+  gridOlustur();
+  await ilceListesiDoldur();
+  await topGetir();
+}
+
+let SEKTORLER = [];
+async function baslat(){
+  try {
+    SEKTORLER = await fetch('/api/sektorler').then(r => r.ok ? r.json() : Promise.reject(r.status));
+  } catch(e){
+    console.error('Sektör listesi alınamadı:', e);
+    document.getElementById('topListe').innerHTML =
+      '<div class="liste-bos">Sunucuya bağlanılamadı. Terminaldeki hata mesajını kontrol edin.</div>';
+    return;
+  }
+  const sec = document.getElementById('sektorSec');
+  sec.innerHTML = SEKTORLER.map(s =>
+    `<option value="${s.sektor}" ${s.hex_var_mi==0 ? 'disabled' : ''}>${s.ad}${s.hex_var_mi==0 ? ' (veri bekleniyor)' : ''}</option>`
+  ).join('');
+  sec.value = 'kafe_restoran';   // veri hazir olan sektor varsayilan secili gelir
+  sec.addEventListener('change', sektorDegis);
+  await sektorDegis();          // grid + agirliklar + ilce listesi + top adaylari tek seferde kurar
+}
+baslat();
+
+// ---- hex detayı + çevre görselleştirmesi
+const bilesenler = [
+  ['s_rekabet_yogunluk','Rekabet yoğunluğu'],
+  ['s_rekabet_kalite','Rekabet kalitesi'],
+  ['s_talep','Talep'],
+  ['s_erisim','Erişim'],
+];
+
+const POI_RENK = {
+  avm:'#e05c8a', universite:'#7dd3c0', is_merkezi:'#f5a623',
+  hastane:'#ef5350', otel:'#9b8cf0', spor_salonu:'#66bb6a'
+};
+
+function katmanTemizle(){
+  if (mahalleKatman){ map.removeLayer(mahalleKatman); mahalleKatman = null; }
+  if (cevreKatman){ map.removeLayer(cevreKatman); cevreKatman = null; }
+}
+
+function detayKapat(){
+  const el = document.getElementById('detay');
+  if (el) el.classList.remove('acik');
+  katmanTemizle();
+  seciliHex = null;
+}
+
+async function mahalleGoster(ilce, mahalle){
+  if (mahalleKatman){ map.removeLayer(mahalleKatman); mahalleKatman = null; }
+  if (!ilce || !mahalle) return;
+  try {
+    const gj = await fetch(`/api/mahalle?ilce=${encodeURIComponent(ilce)}&mahalle=${encodeURIComponent(mahalle)}`)
+      .then(r => r.ok ? r.json() : null);
+    if (!gj) return;
+    mahalleKatman = L.geoJSON(gj, {
+      style: {color:'#fbe6a2', weight:2.5, opacity:.9, fill:true, fillColor:'#fbe6a2', fillOpacity:.06, dashArray:'6 4'},
+      interactive: false
+    }).addTo(map);
+  } catch(e){ /* mahalle sinirlari her hex icin bulunmayabilir */ }
+}
+
+async function cevreGoster(hexId){
+  if (cevreKatman){ map.removeLayer(cevreKatman); cevreKatman = null; }
+  cevreVeri = await fetch(`/api/hex/${hexId}/cevre?sektor=${encodeURIComponent(SEKTOR)}&yaricap=500`)
+    .then(r => r.ok ? r.json() : null);
+  if (!cevreVeri) return null;
+
+  const grup = L.layerGroup();
+  // 500 m talep yarıçapı
+  L.circle([cevreVeri.merkez.lat, cevreVeri.merkez.lng], {
+    radius: cevreVeri.yaricap, color:'#8b93a5', weight:1, opacity:.5,
+    dashArray:'4 4', fill:false, interactive:false
+  }).addTo(grup);
+
+  cevreVeri.rakipler.forEach(r => {
+    L.circleMarker([r.lat, r.lng], {
+      radius:6, color:'#fff', weight:1.5, fillColor:'#ef5350', fillOpacity:.9
+    }).bindTooltip(`${r.title} · ★${r.review_rating ?? '—'}`, {direction:'top'})
+      .on('click', () => mekanAc(r.place_id)).addTo(grup);
+  });
+
+  cevreVeri.poiler.forEach(p => {
+    L.circleMarker([p.lat, p.lng], {
+      radius:5, color:'#fff', weight:1, fillColor:POI_RENK[p.category] || '#8b93a5', fillOpacity:.85
+    }).bindTooltip(`${p.name} · ${p.category}`, {direction:'top'})
+      .on('click', () => poiAc(p.place_id)).addTo(grup);
+  });
+
+  cevreKatman = grup.addTo(map);
+  return cevreVeri;
+}
+
+async function detayAc(id){
+  const d = await fetch(`/api/hex/${id}?sektor=${encodeURIComponent(SEKTOR)}`).then(r => r.ok ? r.json() : null);
+  if (!d) return;
+  const h = d.hex;
+  seciliHex = id;
+  const canli = skorHesapla({s_yog:h.s_rekabet_yogunluk, s_kal:h.s_rekabet_kalite, s_tal:h.s_talep, s_eri:h.s_erisim});
+
+  mahalleGoster(h.ilce, h.mahalle);
+  const cevre = await cevreGoster(id);
+
+  const ozetRozetler = (cevre?.poi_ozet || [])
+    .map(o => `<span>${o.category.replace(/_/g,' ')} <b>${o.adet}</b></span>`).join('');
+
+  document.getElementById('detayIc').innerHTML = `
+    <h3>${h.mahalle || 'Hex #'+h.hex_id}</h3>
+    <div class="konum">${h.ilce} · hex #${h.hex_id}</div>
+    <div class="buyukskor">${canli.toFixed(1)}<small>/ 100 · seçili karışım</small></div>
+    ${bilesenler.map(([k,ad]) => {
+      const agirlikAnahtari = {s_rekabet_yogunluk:'y', s_rekabet_kalite:'k', s_talep:'t', s_erisim:'e'}[k];
+      const devreDisi = W[agirlikAnahtari] === 0;
+      return `
+      <div class="cubuk" ${devreDisi ? 'style="opacity:.35"' : ''}>
+        <div class="ust"><span>${ad}${devreDisi ? ' · devre dışı' : ''}</span><b>${h[k]}</b></div>
+        <div class="ray"><div class="dolu" style="width:${h[k]}%;background:${devreDisi ? 'var(--soluk)' : renk(h[k])}"></div></div>
+      </div>`;
+    }).join('')}
+    <div class="meta">
+      <div><b>${h.yerel_mekan}</b><span>yerel mekan</span></div>
+      <div><b>${h.yerel_ort_puan ?? '—'}</b><span>ort. puan</span></div>
+      <div><b>${h.istasyon_m} m</b><span>${h.istasyon_tipi || 'istasyon'}</span></div>
+      <div><b>${Math.round(h.hex_nufus).toLocaleString('tr')}</b><span>hex nüfusu</span></div>
+      <div><b>${h.poi_sayisi}</b><span>talep POI (500 m)</span></div>
+      <div><b>${h.yerel_1yildiz_pct ?? '—'}${h.yerel_1yildiz_pct != null ? '%' : ''}</b><span>1★ oranı</span></div>
+    </div>
+
+    <div class="sekmeler">
+      <button class="sekme aktif" onclick="sekmeGec(this,'rakipListe')">Rakipler (${cevre?.rakipler.length ?? 0})</button>
+      <button class="sekme" onclick="sekmeGec(this,'poiListe')">Talep POI (${cevre?.poiler.length ?? 0})</button>
+    </div>
+
+    <div id="rakipListe">
+      ${cevre?.rakipler.length ? cevre.rakipler.map(r => `
+        <div class="rakip" onclick="mekanAc('${r.place_id}')">
+          <span class="r-ad" title="${r.title}">${r.title}</span>
+          <span class="r-veri"><span class="yildiz">★</span> ${r.review_rating ?? '—'} · ${r.review_count ?? 0} · ${r.mesafe_m} m</span>
+        </div>`).join('')
+        : '<div class="liste-bos">500 m içinde rakip yok — bakir bölge.</div>'}
+    </div>
+
+    <div id="poiListe" style="display:none">
+      ${ozetRozetler ? `<div class="ozet-satir">${ozetRozetler}</div>` : ''}
+      ${cevre?.poiler.length ? cevre.poiler.map(p => `
+        <div class="rakip" onclick="poiAc('${p.place_id}')">
+          <span class="r-ad" title="${p.name}"><span class="poi-rozet" style="color:${POI_RENK[p.category]||'var(--soluk)'}">${p.category.replace(/_/g,' ')}</span>${p.name}</span>
+          <span class="r-veri">${p.review_rating ? '★ '+p.review_rating+' · ' : ''}${p.mesafe_m} m</span>
+        </div>`).join('')
+        : '<div class="liste-bos">500 m içinde talep POI\'si yok.</div>'}
+    </div>`;
+  document.getElementById('detay').classList.add('acik');
+}
+
+function sekmeGec(btn, hedefId){
+  document.querySelectorAll('.sekme').forEach(b => b.classList.remove('aktif'));
+  btn.classList.add('aktif');
+  document.getElementById('rakipListe').style.display = hedefId === 'rakipListe' ? '' : 'none';
+  document.getElementById('poiListe').style.display  = hedefId === 'poiListe'  ? '' : 'none';
+}
+
+// ---- mekan / POI detay modalı
+const GUN_TR = {Monday:'Pazartesi', Tuesday:'Salı', Wednesday:'Çarşamba', Thursday:'Perşembe',
+                Friday:'Cuma', Saturday:'Cumartesi', Sunday:'Pazar'};
+const GUN_SIRA = ['Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi','Pazar'];
+
+function yildizDagilimi(dag, toplam){
+  if (!dag) return '';
+  return [5,4,3,2,1].map(y => {
+    const adet = dag[y] ?? dag[String(y)] ?? 0;
+    const pct = toplam > 0 ? (adet/toplam*100) : 0;
+    return `<div class="yildiz-bar">
+      <span class="etiket">${y}★</span>
+      <span class="ray"><span class="dolu" style="width:${pct}%"></span></span>
+      <span class="adet">${adet}</span>
+    </div>`;
+  }).join('');
+}
+
+function calismaSaatleri(oh){
+  if (!oh || typeof oh !== 'object') return '';
+  const satirlar = GUN_SIRA.filter(g => oh[g]).map(g => {
+    const v = oh[g];
+    const metin = Array.isArray(v) ? v.join(', ') : String(v);
+    return `<div class="saat-satir"><span class="gun">${g}</span><span class="saat">${metin}</span></div>`;
+  }).join('');
+  return satirlar ? `<div class="mbolum"><h4>Çalışma Saatleri</h4>${satirlar}</div>` : '';
+}
+
+function olanaklar(about){
+  if (!Array.isArray(about) || !about.length) return '';
+  const bloklar = about.map(grup => {
+    if (!grup.options || !grup.options.length) return '';
+    const secenekler = grup.options.map(o =>
+      `<span class="olanak ${o.enabled ? '' : 'yok'}">${o.name}</span>`).join('');
+    return `<div style="margin-bottom:12px">
+      <div style="font-size:12px;color:var(--soluk);margin-bottom:6px">${grup.name}</div>${secenekler}</div>`;
+  }).join('');
+  return bloklar ? `<div class="mbolum"><h4>Olanaklar</h4>${bloklar}</div>` : '';
+}
+
+function yogunlukGrafik(pt){
+  if (!pt || typeof pt !== 'object') return '';
+  const gunler = Object.keys(pt).filter(g => pt[g] && Object.keys(pt[g]).length);
+  if (!gunler.length) return '';
+  const ilk = gunler.includes('Monday') ? 'Monday' : gunler[0];
+  return `<div class="mbolum"><h4>Popüler Saatler</h4>
+    <div class="yogunluk-gun">
+      ${gunler.map(g => `<button class="${g===ilk?'aktif':''}" onclick="yogunlukGun(this,'${g}')">${GUN_TR[g]||g}</button>`).join('')}
+    </div>
+    <div id="yogunlukKutu"></div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--soluk);margin-top:4px">
+      <span>06:00</span><span>14:00</span><span>23:00</span></div>
+  </div>`;
+}
+
+function yogunlukCiz(gun){
+  const pt = window.__pt;
+  if (!pt || !pt[gun]) return;
+  const saatler = Object.keys(pt[gun]).map(Number).sort((a,b)=>a-b);
+  const enYuksek = Math.max(...saatler.map(s => pt[gun][s]), 1);
+  document.getElementById('yogunlukKutu').innerHTML =
+    `<div class="yogunluk">${saatler.map(s => {
+      const v = pt[gun][s];
+      return `<div style="height:${(v/enYuksek*100).toFixed(0)}%" title="${s}:00 · ${v}"></div>`;
+    }).join('')}</div>`;
+}
+function yogunlukGun(btn, gun){
+  document.querySelectorAll('.yogunluk-gun button').forEach(b => b.classList.remove('aktif'));
+  btn.classList.add('aktif');
+  yogunlukCiz(gun);
+}
+
+async function mekanAc(placeId){
+  const m = await fetch(`/api/mekan/${encodeURIComponent(placeId)}`).then(r => r.ok ? r.json() : null);
+  if (!m) return;
+  const kategoriler = Array.isArray(m.categories) ? m.categories : [];
+  const toplamYorum = m.review_count || 0;
+
+  document.getElementById('modalIc').innerHTML = `
+    <h3>${m.title}</h3>
+    <div class="ustbilgi">
+      ${m.category || '—'}${m.district ? ' · '+m.district : ''}
+      ${m.address ? '<br>'+m.address : ''}
+      ${m.phone ? '<br>'+m.phone : ''}
+      ${m.website ? `<br><a href="${m.website}" target="_blank" rel="noopener">${m.website}</a>` : ''}
+    </div>
+
+    <div class="meta" style="grid-template-columns:1fr 1fr 1fr">
+      <div><b>${m.review_rating ?? '—'}</b><span>ortalama puan</span></div>
+      <div><b>${toplamYorum.toLocaleString('tr')}</b><span>yorum</span></div>
+      <div><b>${m.price_range || '—'}</b><span>fiyat</span></div>
+    </div>
+
+    ${kategoriler.length > 1 ? `<div class="mbolum"><h4>Kategoriler</h4>
+      ${kategoriler.map(k => `<span class="olanak">${k}</span>`).join('')}</div>` : ''}
+
+    ${m.reviews_per_rating ? `<div class="mbolum"><h4>Puan Dağılımı</h4>
+      ${yildizDagilimi(m.reviews_per_rating, toplamYorum)}</div>` : ''}
+
+    ${calismaSaatleri(m.open_hours)}
+    ${yogunlukGrafik(m.popular_times)}
+    ${olanaklar(m.about)}
+
+    <div class="mbolum"><h4>Kaynak</h4>
+      <div style="font-size:12px;color:var(--soluk)">
+        Google Maps · place_id <span style="font-family:var(--mono)">${m.place_id}</span><br>
+        Veri çekilme: ${m.scraped_at ? new Date(m.scraped_at).toLocaleString('tr') : '—'}
+      </div>
+    </div>`;
+
+  // popular_times grafigini ciz (script tag'i innerHTML ile calismaz, elle tetikle)
+  if (m.popular_times && typeof m.popular_times === 'object'){
+    window.__pt = m.popular_times;
+    const gunler = Object.keys(m.popular_times).filter(g => m.popular_times[g] && Object.keys(m.popular_times[g]).length);
+    if (gunler.length) yogunlukCiz(gunler.includes('Monday') ? 'Monday' : gunler[0]);
+  }
+  document.getElementById('modal').classList.add('acik');
+}
+
+async function poiAc(placeId){
+  const p = await fetch(`/api/poi/${encodeURIComponent(placeId)}`).then(r => r.ok ? r.json() : null);
+  if (!p) return;
+  document.getElementById('modalIc').innerHTML = `
+    <h3>${p.name}</h3>
+    <div class="ustbilgi">
+      <span class="poi-rozet" style="color:${POI_RENK[p.category]||'var(--soluk)'}">${(p.category||'').replace(/_/g,' ')}</span>
+      ${p.raw_category && p.raw_category !== p.category ? p.raw_category : ''}
+      ${p.district ? '<br>'+p.district : ''}
+      ${p.address ? '<br>'+p.address : ''}
+    </div>
+    <div class="meta" style="grid-template-columns:1fr 1fr">
+      <div><b>${p.review_rating ?? '—'}</b><span>ortalama puan</span></div>
+      <div><b>${(p.review_count||0).toLocaleString('tr')}</b><span>yorum</span></div>
+    </div>
+    <div class="mbolum"><h4>Not</h4>
+      <div style="font-size:12.5px;color:var(--soluk);line-height:1.55">
+        Bu bir <b style="color:var(--kagit)">talep noktası</b> — rakip değil, çevredeki müşteri
+        potansiyelini besleyen bir tesis. Skorlamada kategori ağırlığıyla talep bileşenine katkı sağlar.
+      </div>
+    </div>`;
+  document.getElementById('modal').classList.add('acik');
+}
+
+function modalKapat(){ document.getElementById('modal').classList.remove('acik'); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape'){
+    if (document.getElementById('modal').classList.contains('acik')) modalKapat();
+    else detayKapat();
+  }
+});
+</script>
+</body>
+</html>
