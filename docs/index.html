@@ -216,24 +216,99 @@ function lejantGuncelle(){
 }
 
 // ---- katman çizimi
+// Hücreler merkez noktası olarak geliyor; altıgen köşeleri burada üretiliyor.
+// Bu, dosya boyutunu ~6 kat küçültüyor (53 bin poligon yerine 53 bin nokta).
+function altigenKoseleri(lon, lat, W, H){
+  const yw = W/2, yh = H/2, ic = W/4;   // düz-üstlü altıgen
+  return [
+    [lat,        lon - yw],
+    [lat + yh,   lon - ic],
+    [lat + yh,   lon + ic],
+    [lat,        lon + yw],
+    [lat - yh,   lon + ic],
+    [lat - yh,   lon - ic]
+  ];
+}
+
+// dizi indeksleri: 0=lon 1=lat 2=skor 3=yogunluk 4=kalite 5=talep 6=erisim 7=rakip 8=ilce 9=mahalle
+function ozellik(d, paket){
+  return {sk:d[2], y:d[3], k:d[4], t:d[5], e:d[6], r:d[7],
+          il:paket.ilceler[d[8]], mh:d[9] >= 0 ? paket.mahalleler[d[9]] : null};
+}
+
+// 52 bin ayrı Leaflet nesnesi tarayıcıyı kilitler; bunun yerine tek bir
+// canvas katmanına elle çiziyoruz. Ağırlık değişince sadece yeniden boyanıyor.
+const HexKatmani = L.Layer.extend({
+  initialize: function(paket){ this.paket = paket; },
+  onAdd: function(map){
+    this._map = map;
+    this._canvas = L.DomUtil.create('canvas', 'leaflet-zoom-animated');
+    this._ctx = this._canvas.getContext('2d');
+    map.getPanes().overlayPane.appendChild(this._canvas);
+    map.on('moveend zoomend resize', this._ciz, this);
+    map.on('click', this._tikla, this);
+    this._ciz();
+  },
+  onRemove: function(map){
+    map.off('moveend zoomend resize', this._ciz, this);
+    map.off('click', this._tikla, this);
+    L.DomUtil.remove(this._canvas);
+  },
+  _tikla: function(e){
+    // tıklanan noktaya en yakın hücreyi bul (yarım hücre içindeyse)
+    const p = this.paket, ll = e.latlng;
+    let enYakin = null, enKisa = Infinity;
+    for (const d of p.hex){
+      const dx = (d[0]-ll.lng)/p.hexW, dy = (d[1]-ll.lat)/p.hexH;
+      const m = dx*dx + dy*dy;
+      if (m < enKisa){ enKisa = m; enYakin = d; }
+    }
+    if (enYakin && enKisa < 0.35) detayAc(ozellik(enYakin, this.paket));
+  },
+  _ciz: function(){
+    const map = this._map, p = this.paket;
+    const boyut = map.getSize();
+    const tl = map.containerPointToLayerPoint([0,0]);
+    L.DomUtil.setPosition(this._canvas, tl);
+    this._canvas.width = boyut.x; this._canvas.height = boyut.y;
+    const ctx = this._ctx;
+    ctx.clearRect(0,0,boyut.x,boyut.y);
+    ctx.globalAlpha = 0.68;
+
+    const sinir = map.getBounds().pad(0.1);
+    for (const d of p.hex){
+      if (d[1] < sinir.getSouth() || d[1] > sinir.getNorth() ||
+          d[0] < sinir.getWest()  || d[0] > sinir.getEast()) continue;
+      const v = skorHesapla({y:d[3], k:d[4], t:d[5], e:d[6]});
+      const koseler = altigenKoseleri(d[0], d[1], p.hexW, p.hexH);
+      ctx.beginPath();
+      for (let i=0;i<koseler.length;i++){
+        const pt = map.latLngToContainerPoint(koseler[i]);
+        if (i===0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = renk(v);
+      ctx.fill();
+    }
+  }
+});
+
 function hexCiz(){
   if (hexKatman) map.removeLayer(hexKatman);
-  const gj = VERI[SEKTOR].hex;
+  const paket = VERI[SEKTOR].hex;
 
   // renk aralığını mevcut ağırlıklara göre yeniden hesapla
   let mn = Infinity, mx = -Infinity;
-  gj.features.forEach(f => {
-    const v = skorHesapla(f.properties);
-    if (v < mn) mn = v; if (v > mx) mx = v;
-  });
+  for (const d of paket.hex){
+    const v = skorHesapla({y:d[3], k:d[4], t:d[5], e:d[6]});
+    if (v < mn) mn = v;
+    if (v > mx) mx = v;
+  }
   RENK_ALT = mn; RENK_UST = mx;
   lejantGuncelle();
 
-  hexKatman = L.geoJSON(gj, {
-    style: f => ({fill:true, fillColor:renk(skorHesapla(f.properties)),
-                  fillOpacity:.68, stroke:false}),
-    onEachFeature: (f, l) => l.on('click', () => detayAc(f.properties))
-  }).addTo(map);
+  hexKatman = new HexKatmani(paket);
+  map.addLayer(hexKatman);
 }
 
 function mekanCiz(goster){
@@ -249,25 +324,27 @@ function mekanCiz(goster){
 // ---- aday listesi
 function topGetir(){
   const ilce = document.getElementById('ilceSec').value;
-  const adaylar = VERI[SEKTOR].hex.features
-    .map(f => ({p:f.properties, s:skorHesapla(f.properties), g:f.geometry}))
-    .filter(a => !ilce || a.p.il === ilce)
+  const paket = VERI[SEKTOR].hex;
+  const ilceIdx = ilce ? paket.ilceler.indexOf(ilce) : -1;
+
+  const adaylar = paket.hex
+    .filter(d => ilceIdx < 0 || d[8] === ilceIdx)
+    .map(d => ({d, s:skorHesapla({y:d[3], k:d[4], t:d[5], e:d[6]})}))
     .sort((a,b) => b.s - a.s).slice(0, 10);
 
   document.getElementById('topListe').innerHTML = adaylar.map((a,i) => {
-    const c = a.g.coordinates[0];
-    const lat = c.reduce((s,p)=>s+p[1],0)/c.length, lng = c.reduce((s,p)=>s+p[0],0)/c.length;
-    return `<div class="aday" onclick="ucVeAc(${lat},${lng},${i})">
+    const p = ozellik(a.d, paket);
+    return `<div class="aday" onclick="ucVeAc(${a.d[1]},${a.d[0]},${i})">
       <span class="sira">${i+1}</span>
-      <span class="ad"><b>${a.p.mh || '—'}</b><span>${a.p.il} · ${a.p.r} rakip</span></span>
+      <span class="ad"><b>${p.mh || '—'}</b><span>${p.il} · ${p.r} rakip</span></span>
       <span class="puan" style="color:${renk(a.s)}">${a.s.toFixed(1)}</span>
     </div>`;
   }).join('');
-  window.__adaylar = adaylar;
+  window.__adaylar = adaylar.map(a => ozellik(a.d, paket));
 }
 function ucVeAc(lat,lng,i){
   map.flyTo([lat,lng], 15, {duration:.8});
-  detayAc(window.__adaylar[i].p);
+  detayAc(window.__adaylar[i]);
 }
 
 // ---- detay
@@ -339,7 +416,7 @@ async function sektorYukle(sek){
   if (VERI[sek]) return;
   document.getElementById('yukleniyorMetin').textContent = 'Veriler yükleniyor…';
   const [hex, mekan] = await Promise.all([
-    fetch(`veri/hex_${sek}.geojson`).then(r=>r.json()),
+    fetch(`veri/hex_${sek}.json`).then(r=>r.json()),
     fetch(`veri/mekan_${sek}.geojson`).then(r=>r.json())
   ]);
   VERI[sek] = {hex, mekan};
@@ -352,14 +429,14 @@ async function sektorDegis(){
 
   const s = SEKTORLER.find(x => x.sektor === SEKTOR);
   document.getElementById('altBaslik').textContent =
-    `İstanbul ${s.ad.toLowerCase()} yer seçimi · en iyi 2.500 hücre`;
+    `İstanbul ${s.ad.toLowerCase()} yer seçimi · ${VERI[SEKTOR].hex.hex.length.toLocaleString('tr')} hücre`;
   W = {y:Math.round(s.wy*100), k:Math.round(s.wk*100), t:Math.round(s.wt*100), e:Math.round(s.we*100)};
   kaydiriciAyarla('wy',W.y); kaydiriciAyarla('wk',W.k);
   kaydiriciAyarla('wt',W.t); kaydiriciAyarla('we',W.e);
   document.getElementById('sifirla').textContent = `Varsayılana dön (${W.y} · ${W.k} · ${W.t} · ${W.e})`;
 
   // ilçe listesi
-  const ilceler = [...new Set(VERI[SEKTOR].hex.features.map(f => f.properties.il))].sort();
+  const ilceler = [...VERI[SEKTOR].hex.ilceler].sort();
   const sec = document.getElementById('ilceSec');
   sec.innerHTML = '<option value="">Tüm İstanbul</option>' +
     ilceler.map(i => `<option value="${i}">${i}</option>`).join('');

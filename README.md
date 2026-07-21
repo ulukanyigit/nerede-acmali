@@ -111,9 +111,15 @@ tarayıcıda hesaplanıyor. Bu sayede ağırlık kaydırıcıları sunucuya gitm
 anında yeniden boyuyor.
 
 `docs/` altındaki statik sürüm (GitHub Pages'te yayınlanan) aynı mantığı backend'siz
-çalıştırır: her sektörün en yüksek skorlu 2.500 hücresi GeoJSON olarak önceden
-üretilir, bileşik skor yine tarayıcıda hesaplanır. Tam sürüm için FastAPI backend'i
-gerekir (53.905 hücrenin tamamı + rakip/POI detayları).
+çalıştırır ve **hücrelerin tamamını** gösterir. Boyutu makul tutmak için iki teknik
+kullanıldı: hücreler poligon yerine merkez noktası olarak gönderilip altıgen köşeleri
+tarayıcıda üretiliyor, ve öznitelikler JSON nesnesi yerine düz dizi olarak paketleniyor
+(anahtar tekrarı yok). Sonuç: 52.567 hücre sektör başına 2,7 MB — GitHub Pages'in gzip
+sıkıştırmasıyla ağ üzerinden ~0,4 MB. Çizim tek bir canvas katmanında yapılıyor, bu
+sayede 52 bin hücre ağırlık kaydırıcısı oynatıldıkça akıcı şekilde yeniden boyanabiliyor.
+
+FastAPI sürümü ek olarak rakip/POI detaylarını, mahalle sınırlarını ve mekân kartlarını
+sunar (çalışma saatleri, puan dağılımı, popüler saatler).
 
 ---
 
