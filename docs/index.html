@@ -126,6 +126,56 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
   border-radius:6px;padding:3px 8px}
 .ozet-satir b{font-family:var(--mono)}
 
+/* --- Zengin popup teması (mekan + POI detayı) --- */
+.leaflet-popup-content-wrapper{
+  background:var(--panel);color:var(--kagit);
+  border:1px solid var(--cizgi);border-radius:14px;
+  box-shadow:0 8px 32px rgba(0,0,0,.55);
+  padding:0}
+.leaflet-popup-content{margin:0;line-height:1.4;font-size:13px;width:auto!important}
+.leaflet-popup-tip{background:var(--panel);
+  border-left:1px solid var(--cizgi);border-bottom:1px solid var(--cizgi)}
+.leaflet-popup-close-button{color:var(--soluk)!important;font-size:22px!important;
+  padding:10px 12px 0 0!important;background:transparent!important}
+.leaflet-popup-close-button:hover{color:var(--kagit)!important}
+
+.pop{padding:18px 20px 16px;width:360px;max-height:70vh;overflow-y:auto}
+.pop::-webkit-scrollbar{width:6px}
+.pop::-webkit-scrollbar-thumb{background:var(--cizgi);border-radius:3px}
+.pop h3{font-family:'Fraunces',serif;font-size:19px;font-weight:700;line-height:1.2;padding-right:22px;margin-bottom:6px}
+.pop .kat-alt{color:var(--soluk);font-size:12.5px;margin-bottom:12px}
+.pop .rozet{display:inline-block;font-size:10px;padding:2px 8px;border-radius:5px;
+  background:var(--panel2);text-transform:uppercase;letter-spacing:.05em;margin-right:6px}
+.pop .adres{color:var(--kagit);font-size:12.5px;line-height:1.5;margin-bottom:4px}
+.pop .link{color:var(--karamel);font-size:12.5px;text-decoration:none;display:block;margin-top:2px;word-break:break-all}
+.pop .link:hover{text-decoration:underline}
+.pop .metrik{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:14px 0 4px}
+.pop .metrik>div{background:var(--panel2);border-radius:9px;padding:10px 12px}
+.pop .metrik b{display:block;font-family:var(--mono);font-size:16px;font-weight:500}
+.pop .metrik span{font-size:10.5px;color:var(--soluk);text-transform:uppercase;letter-spacing:.06em}
+.pop .baslik{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soluk);
+  margin:16px 0 10px;display:flex;align-items:center;gap:8px}
+.pop .baslik::after{content:'';flex:1;height:1px;background:var(--cizgi)}
+.pop .cip{display:inline-block;font-size:11.5px;padding:4px 10px;border-radius:6px;
+  background:var(--panel2);border:1px solid var(--cizgi);margin:0 5px 5px 0}
+.pop .dagilim{display:grid;grid-template-columns:22px 1fr 42px;gap:8px;align-items:center;margin-bottom:5px;font-size:11.5px}
+.pop .dagilim .s{color:var(--karamel);font-family:var(--mono)}
+.pop .dagilim .r{height:5px;background:var(--panel2);border-radius:3px;overflow:hidden}
+.pop .dagilim .r>i{display:block;height:100%;background:var(--karamel2);border-radius:3px}
+.pop .dagilim .n{text-align:right;color:var(--soluk);font-family:var(--mono)}
+.pop .saat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--cizgi);font-size:12.5px}
+.pop .saat:last-child{border:0}
+.pop .saat span:last-child{font-family:var(--mono);color:var(--soluk)}
+.pop .gun-btn{background:var(--panel2);border:1px solid var(--cizgi);color:var(--soluk);
+  font-family:inherit;font-size:11px;padding:4px 9px;border-radius:5px;cursor:pointer;margin:0 4px 4px 0}
+.pop .gun-btn.aktif{background:var(--karamel2);color:var(--kagit);border-color:var(--karamel2)}
+.pop .olanak-grup{margin-bottom:10px}
+.pop .olanak-grup .g{font-size:12px;color:var(--kagit);margin-bottom:5px}
+.pop .not-blok{background:var(--panel2);border-left:3px solid var(--karamel);border-radius:6px;
+  padding:10px 12px;font-size:12px;color:var(--kagit);margin-top:12px;line-height:1.5}
+.pop .not-blok b{color:var(--karamel);font-weight:600}
+.pop .yukleniyor{color:var(--soluk);text-align:center;padding:30px 0;font-size:13px}
+
 @media (max-width:860px){
   #panel{width:calc(100% - 32px);bottom:auto;max-height:44%}
   #lejant{left:16px;bottom:56px}
@@ -358,10 +408,27 @@ function poiCiz(goster){
   if (!goster || !POI) return;
   const noktalar = POI.poi.map(d => {
     const kat = POI.kategoriler[d[2]];
-    return L.circleMarker([d[1], d[0]], {
-      radius:4, color:'#fff', weight:.7,
-      fillColor: POI_RENK[kat] || '#8b93a5', fillOpacity:.85
-    }).bindTooltip(`${d[3]} · ${POI_AD[kat] || kat}`, {direction:'top'});
+    const rnk = POI_RENK[kat] || '#8b93a5';
+    const ad  = POI_AD[kat] || kat;
+    const poiId = d[4];   // export scriptinden gelen id, yoksa fallback
+    const m = L.circleMarker([d[1], d[0]], {
+      radius:4, color:'#fff', weight:.7, fillColor: rnk, fillOpacity:.85
+    }).bindTooltip(`${d[3]} · ${ad}`, {direction:'top'});
+    m.on('click', ev => {
+      L.DomEvent.stopPropagation(ev);
+      if (!poiId){
+        m.bindPopup(`<div class="pop"><h3>${esc(d[3])}</h3>
+          <div class="kat-alt"><span class="rozet" style="color:${rnk}">${esc(ad)}</span></div>
+          <div class="not-blok">Detay dosyası yok (id alanı eksik).</div></div>`,
+          {maxWidth:400, minWidth:360}).openPopup();
+        return;
+      }
+      popupAc(m, `veri/detay/poi/${poiId}.json`, poiPopupHtml,
+        () => `<div class="pop"><h3>${esc(d[3])}</h3>
+          <div class="kat-alt"><span class="rozet" style="color:${rnk}">${esc(ad)}</span></div>
+          <div class="not-blok">Bu bir <b>talep noktası</b>.</div></div>`);
+    });
+    return m;
   });
   poiKatman = L.layerGroup(noktalar).addTo(map);
 }
@@ -374,13 +441,165 @@ function mahalleCiz(goster){
   }).addTo(map);
 }
 
+// ---- Zengin popup: fetch + render
+const DETAY_CACHE = new Map();
+async function detayGetir(url){
+  if (DETAY_CACHE.has(url)) return DETAY_CACHE.get(url);
+  const p = fetch(url).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); });
+  DETAY_CACHE.set(url, p);
+  return p;
+}
+const GUN_ADI = {pazartesi:'Pazartesi', sali:'Salı', carsamba:'Çarşamba',
+                 persembe:'Perşembe', cuma:'Cuma', cumartesi:'Cumartesi', pazar:'Pazar'};
+const GUN_SIRA = ['pazartesi','sali','carsamba','persembe','cuma','cumartesi','pazar'];
+
+function esc(s){ return String(s ?? '').replace(/[<>&"']/g, c =>
+  ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function populerSaatlerCiz(veri, gun){
+  const d = veri[gun] || [];
+  if (!d.length) return '';
+  const mx = Math.max(...d, 1);
+  const g = 4, h = 46, w = 260;
+  const bar = w / d.length;
+  const cubuklar = d.map((v,i) => {
+    const y = h - (v/mx)*h;
+    return `<rect x="${i*bar+.5}" y="${y}" width="${bar-1}" height="${h-y}" fill="var(--karamel)" opacity="${.4+v/mx*.6}"/>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${w} ${h+14}" style="width:100%;height:auto;margin-top:6px">
+    ${cubuklar}
+    <text x="0" y="${h+11}" fill="var(--soluk)" font-size="9" font-family="IBM Plex Mono">06:00</text>
+    <text x="${w/2-15}" y="${h+11}" fill="var(--soluk)" font-size="9" font-family="IBM Plex Mono">14:00</text>
+    <text x="${w-30}" y="${h+11}" fill="var(--soluk)" font-size="9" font-family="IBM Plex Mono">23:00</text>
+  </svg>`;
+}
+
+function mekanPopupHtml(d){
+  const parcalar = [];
+  parcalar.push(`<h3>${esc(d.isim)}</h3>`);
+  if (d.kategori_ana) parcalar.push(
+    `<div class="kat-alt">${esc(d.kategori_ana)}${d.ilce ? ' · '+esc(d.ilce) : ''}</div>`);
+  if (d.adres) parcalar.push(`<div class="adres">${esc(d.adres)}</div>`);
+  if (d.telefon) parcalar.push(`<div class="adres" style="color:var(--soluk)">${esc(d.telefon)}</div>`);
+  if (d.web) parcalar.push(`<a class="link" href="${esc(d.web)}" target="_blank" rel="noopener">${esc(d.web)}</a>`);
+
+  const metrik = [];
+  if (d.puan != null) metrik.push(`<div><b>${d.puan}</b><span>Ortalama puan</span></div>`);
+  if (d.yorum != null) metrik.push(`<div><b>${(+d.yorum).toLocaleString('tr')}</b><span>Yorum</span></div>`);
+  if (d.fiyat) metrik.push(`<div><b>${esc(d.fiyat)}</b><span>Fiyat</span></div>`);
+  if (metrik.length) parcalar.push(`<div class="metrik">${metrik.join('')}</div>`);
+
+  if (d.kategoriler && d.kategoriler.length){
+    parcalar.push(`<div class="baslik">Kategoriler</div>
+      <div>${d.kategoriler.map(k => `<span class="cip">${esc(k)}</span>`).join('')}</div>`);
+  }
+
+  if (d.puan_dagilimi){
+    const top = Object.values(d.puan_dagilimi).reduce((a,b)=>a+(+b||0),0) || 1;
+    const rows = [5,4,3,2,1].map(s => {
+      const n = +d.puan_dagilimi[s] || 0;
+      const w = (n/top*100).toFixed(1);
+      return `<div class="dagilim"><span class="s">${s}★</span>
+        <span class="r"><i style="width:${w}%"></i></span>
+        <span class="n">${n.toLocaleString('tr')}</span></div>`;
+    }).join('');
+    parcalar.push(`<div class="baslik">Puan Dağılımı</div>${rows}`);
+  }
+
+  if (d.saatler){
+    const rows = GUN_SIRA.filter(g => d.saatler[g]).map(g =>
+      `<div class="saat"><span>${GUN_ADI[g]}</span><span>${esc(d.saatler[g])}</span></div>`).join('');
+    if (rows) parcalar.push(`<div class="baslik">Çalışma Saatleri</div>${rows}`);
+  }
+
+  if (SEKTOR === 'kafe_restoran' && d.populer_saatler){
+    const gunler = GUN_SIRA.filter(g => (d.populer_saatler[g]||[]).length);
+    if (gunler.length){
+      const btns = gunler.map((g,i) => `<button class="gun-btn ${i===0?'aktif':''}"
+        onclick="popPSDegis(this,'${g}')">${GUN_ADI[g]}</button>`).join('');
+      parcalar.push(`<div class="baslik">Popüler Saatler</div>
+        <div id="popPSBtn">${btns}</div>
+        <div id="popPSCiz">${populerSaatlerCiz(d.populer_saatler, gunler[0])}</div>`);
+      window.__populer = d.populer_saatler;
+    }
+  }
+
+  if (d.olanaklar && Object.keys(d.olanaklar).length){
+    const gruplar = Object.entries(d.olanaklar).map(([grup, liste]) => {
+      if (!liste || !liste.length) return '';
+      return `<div class="olanak-grup"><div class="g">${esc(grup)}</div>
+        <div>${liste.map(x => `<span class="cip">${esc(x)}</span>`).join('')}</div></div>`;
+    }).join('');
+    if (gruplar) parcalar.push(`<div class="baslik">Olanaklar</div>${gruplar}`);
+  }
+
+  return `<div class="pop">${parcalar.join('')}</div>`;
+}
+
+function popPSDegis(btn, gun){
+  document.querySelectorAll('#popPSBtn .gun-btn').forEach(b => b.classList.remove('aktif'));
+  btn.classList.add('aktif');
+  document.getElementById('popPSCiz').innerHTML = populerSaatlerCiz(window.__populer, gun);
+}
+
+function poiPopupHtml(d){
+  const kat = d.kategori || '';
+  const rnk = POI_RENK[kat] || '#8b93a5';
+  const parcalar = [];
+  parcalar.push(`<h3>${esc(d.isim)}</h3>`);
+  parcalar.push(`<div class="kat-alt">
+    <span class="rozet" style="color:${rnk}">${esc(POI_AD[kat] || kat)}</span>
+    ${d.ilce ? esc(d.ilce) : ''}</div>`);
+  if (d.adres) parcalar.push(`<div class="adres">${esc(d.adres)}</div>`);
+
+  const metrik = [];
+  if (d.puan != null) metrik.push(`<div><b>${d.puan}</b><span>Ortalama puan</span></div>`);
+  if (d.yorum != null) metrik.push(`<div><b>${(+d.yorum).toLocaleString('tr')}</b><span>Yorum</span></div>`);
+  if (metrik.length) parcalar.push(`<div class="metrik">${metrik.join('')}</div>`);
+
+  parcalar.push(`<div class="baslik">Not</div>
+    <div class="not-blok">Bu bir <b>talep noktası</b> — rakip değil, çevredeki müşteri
+    potansiyelini besleyen bir tesis. Skorlamada kategori ağırlığıyla talep bileşenine katkı sağlar.</div>`);
+
+  return `<div class="pop">${parcalar.join('')}</div>`;
+}
+
+function popupAc(marker, url, renderFn, fallback){
+  marker.bindPopup('<div class="pop"><div class="yukleniyor">Yükleniyor…</div></div>',
+    {closeButton:true, maxWidth:400, minWidth:360, offset:[0,-4], autoPan:true});
+  marker.openPopup();
+  detayGetir(url)
+    .then(d => marker.setPopupContent(renderFn(d)))
+    .catch(() => marker.setPopupContent(fallback()));
+}
+
 function mekanCiz(goster){
   if (mekanKatman){ map.removeLayer(mekanKatman); mekanKatman = null; }
   if (!goster) return;
+  const sek = SEKTOR;
   mekanKatman = L.geoJSON(VERI[SEKTOR].mekan, {
-    pointToLayer: (f, ll) => L.circleMarker(ll, {
-      radius:3, color:'#fff', weight:.6, fillColor:'#ef5350', fillOpacity:.75})
-      .bindTooltip(`${f.properties.n}${f.properties.p ? ' · ★'+f.properties.p : ''}`, {direction:'top'})
+    pointToLayer: (f, ll) => {
+      const pr = f.properties;
+      const m = L.circleMarker(ll, {
+        radius:3.5, color:'#fff', weight:.6, fillColor:'#ef5350', fillOpacity:.8
+      }).bindTooltip(`${pr.n}${pr.p ? ' · ★'+pr.p : ''}`, {direction:'top'});
+      m.on('click', ev => {
+        L.DomEvent.stopPropagation(ev);
+        if (!pr.id){
+          m.bindPopup(`<div class="pop"><h3>${esc(pr.n)}</h3>
+            <div class="kat-alt">Detay dosyası yok (id alanı eksik)</div></div>`,
+            {maxWidth:400, minWidth:360}).openPopup();
+          return;
+        }
+        popupAc(m, `veri/detay/${sek}/${pr.id}.json`, mekanPopupHtml,
+          () => `<div class="pop"><h3>${esc(pr.n)}</h3>
+            <div class="kat-alt">Detay yüklenemedi</div>
+            ${pr.p ? `<div class="metrik"><div><b>${pr.p}</b><span>Puan</span></div>
+              <div><b>${(pr.y||0).toLocaleString('tr')}</b><span>Yorum</span></div></div>` : ''}
+            </div>`);
+      });
+      return m;
+    }
   }).addTo(map);
 }
 
