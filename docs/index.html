@@ -249,6 +249,10 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const map = L.map('map', {zoomControl:false, preferCanvas:true}).setView([41.04, 28.98], 11);
+// POI ve mekan noktalari icin ozel pane — hex canvas'in ustunde, tooltip/popup'in altinda
+map.createPane('noktaPane');
+map.getPane('noktaPane').style.zIndex = 500;
+const noktaRenderer = L.canvas({pane: 'noktaPane'});
 L.control.zoom({position:'bottomright'}).addTo(map);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
   {attribution:'© OpenStreetMap · © CARTO', maxZoom:19}).addTo(map);
@@ -401,10 +405,6 @@ function hexCiz(){
 
   hexKatman = new HexKatmani(paket);
   map.addLayer(hexKatman);
-
-  // POI ve mekan katmanlarini hex canvas'in ustune al ki tiklamalar noktalara ulassin
-  if (mekanKatman) mekanKatman.bringToFront();
-  if (poiKatman) poiKatman.eachLayer(l => l.bringToFront && l.bringToFront());
 }
 
 function poiCiz(goster){
@@ -416,6 +416,7 @@ function poiCiz(goster){
     const ad  = POI_AD[kat] || kat;
     const poiId = d[4];   // export scriptinden gelen id, yoksa fallback
     const m = L.circleMarker([d[1], d[0]], {
+      pane: 'noktaPane', renderer: noktaRenderer,
       radius:4, color:'#fff', weight:.7, fillColor: rnk, fillOpacity:.85
     }).bindTooltip(`${d[3]} · ${ad}`, {direction:'top'});
     m.on('click', ev => {
@@ -585,6 +586,7 @@ function mekanCiz(goster){
     pointToLayer: (f, ll) => {
       const pr = f.properties;
       const m = L.circleMarker(ll, {
+        pane: 'noktaPane', renderer: noktaRenderer,
         radius:3.5, color:'#fff', weight:.6, fillColor:'#ef5350', fillOpacity:.8
       }).bindTooltip(`${pr.n}${pr.p ? ' · ★'+pr.p : ''}`, {direction:'top'});
       m.on('click', ev => {
