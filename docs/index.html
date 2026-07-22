@@ -401,6 +401,10 @@ function hexCiz(){
 
   hexKatman = new HexKatmani(paket);
   map.addLayer(hexKatman);
+
+  // POI ve mekan katmanlarini hex canvas'in ustune al ki tiklamalar noktalara ulassin
+  if (mekanKatman) mekanKatman.bringToFront();
+  if (poiKatman) poiKatman.eachLayer(l => l.bringToFront && l.bringToFront());
 }
 
 function poiCiz(goster){
