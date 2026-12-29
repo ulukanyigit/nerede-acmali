@@ -182,6 +182,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
   #detay{width:calc(100% - 32px);top:auto;bottom:16px;max-height:46%}
   #kaynak{left:16px;right:auto;bottom:16px}
 }
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.75) contrast(.9) saturate(.35)}
 </style>
 </head>
 <body>
@@ -254,8 +255,8 @@ map.createPane('noktaPane');
 map.getPane('noktaPane').style.zIndex = 500;
 const noktaRenderer = L.canvas({pane: 'noktaPane'});
 L.control.zoom({position:'bottomright'}).addTo(map);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-  {attribution:'© OpenStreetMap · © CARTO', maxZoom:19}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  {attribution:'© OpenStreetMap contributors', maxZoom:19}).addTo(map);
 
 // ---- durum
 let SEKTORLER = [], SEKTOR = 'kafe_restoran';
